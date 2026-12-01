@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BioEvo Core | Software Científico Local</title>
-<meta name="description" content="Software científico local y sin telemetría: Cronos Desktop (literatura científica con LLMs locales) y BioEvo Stats (tablas bioestadísticas a LaTeX).">
+<meta name="description" content="Software científico local y sin telemetría: BioEvo Stats (tablas bioestadísticas a LaTeX), BioEvo FermentLab (simulador cinético de fermentaciones) y Cronos Desktop (literatura científica con LLMs locales).">
 <meta name="theme-color" content="#0d1117">
 <meta name="google-site-verification" content="-ciVwsfAp2yuYUbqLW59fQ6_FaijhVk_zrbMIyrsJog" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1117'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-opacity='.35' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
@@ -12,13 +12,13 @@
 <meta property="og:site_name" content="BioEvo Core">
 <meta property="og:locale" content="es_LA">
 <meta property="og:title" content="BioEvo Core | Software científico local y privado">
-<meta property="og:description" content="Software científico local y sin telemetría: Cronos Desktop (literatura científica con LLMs locales) y BioEvo Stats (tablas bioestadísticas a LaTeX).">
+<meta property="og:description" content="Software científico local y sin telemetría: BioEvo Stats (tablas bioestadísticas a LaTeX), BioEvo FermentLab (simulador cinético de fermentaciones) y Cronos Desktop (literatura científica con LLMs locales).">
 <meta property="og:url" content="https://rvesteban.github.io/BioEvo/">
 <meta property="og:image" content="https://rvesteban.github.io/BioEvo/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://rvesteban.github.io/BioEvo/" />
 <meta name="twitter:title" content="BioEvo Core | Software científico local y privado">
-<meta name="twitter:description" content="Software científico local y sin telemetría: Cronos Desktop (literatura científica con LLMs locales) y BioEvo Stats (tablas bioestadísticas a LaTeX).">
+<meta name="twitter:description" content="Software científico local y sin telemetría: BioEvo Stats (tablas bioestadísticas a LaTeX), BioEvo FermentLab (simulador cinético de fermentaciones) y Cronos Desktop (literatura científica con LLMs locales).">
 <meta name="twitter:image" content="https://rvesteban.github.io/BioEvo/og-image.png">
 
 <!-- Datos Estructurados Schema.org para Google (SoftwareApplication & Person) -->
@@ -42,6 +42,27 @@
       },
       "description": "Software científico de escritorio para procesamiento bioestadístico, diagnóstico de normalidad con Shapiro-Wilk, índices de biodiversidad y exportación directa de tablas a sintaxis LaTeX booktabs.",
       "downloadUrl": "https://github.com/RVEsteban/BioEvo/releases/download/v1.0.0/BioEvo_Stats.exe",
+      "author": {
+        "@type": "Person",
+        "name": "Luis Esteban Rosero Villota",
+        "url": "https://github.com/RVEsteban"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://rvesteban.github.io/BioEvo/#bioevo-fermentlab",
+      "name": "BioEvo FermentLab",
+      "applicationCategory": "EducationalApplication",
+      "applicationSubCategory": "Fermentation Kinetics and Bioprocess Simulation",
+      "operatingSystem": "Web (100% Local-First)",
+      "softwareVersion": "1.0.0",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "description": "Simulador interactivo de bioprocesos y bebidas fermentadas con ecuaciones diferenciales acopladas (Monod, Rosso, Levenspiel), balance de masa, corrección barométrica por altitud y auditoría probabilística de riesgos.",
+      "url": "https://rvesteban.github.io/BioEvo/fermentlab.html",
       "author": {
         "@type": "Person",
         "name": "Luis Esteban Rosero Villota",
@@ -405,6 +426,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 60; pointer-event
       <div class="chips" role="group" aria-label="Categoría" data-filter="cat">
         <button type="button" data-v="all" aria-pressed="true">Todas</button>
         <button type="button" data-v="bioestadistica" aria-pressed="false">Bioestadística</button>
+        <button type="button" data-v="bioprocesos" aria-pressed="false">Bioprocesos</button>
         <button type="button" data-v="texto-ia" aria-pressed="false">Texto / IA</button>
       </div>
       <div class="chips" role="group" aria-label="Estado" data-filter="status">
@@ -500,7 +522,34 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 60; pointer-event
         </button>
       </article>
 
-      <article class="card reveal" style="--i:4" data-cat="texto-ia" data-status="wip" data-search="cronos desktop literatura cientifica texto ia llm ollama sintesis en desarrollo">
+      <article class="card reveal" style="--i:4" id="mod-bioevo-fermentlab" data-cat="bioprocesos" data-status="estable" data-search="bioevo fermentlab fermentacion bioprocesos simulador vino hidromiel cerveza chicha sake cinetica monod rojo levenspiel balance de masa">
+        <div class="card-top"><h3>BioEvo FermentLab</h3><span class="status">Estable · v1.0.0</span></div>
+        <p>Simulador interactivo de bebidas fermentadas y bioprocesos con cinética acoplada (Monod, Rosso, Levenspiel), balance de masa y auditoría probabilística de riesgos.</p>
+        <div><span class="tech-badge">Bioprocesos</span><span class="tech-badge">Cinética EDO</span><span class="tech-badge">Web Local</span><span class="tech-badge">HTML5 Canvas</span></div>
+        <dl class="meta"><div><dt>Ejecución</dt><dd>Web · 100 % local</dd></div><div><dt>Motor</dt><dd>dt = 0.25 d (IC 95%)</dd></div><div><dt>Presets</dt><dd>6 bebidas · 6 cepas</dd></div></dl>
+        <div class="actions" style="margin-top:1rem">
+          <a class="btn" href="fermentlab.html">▶ Abrir Simulador</a>
+          <a class="btn btn-outline" href="https://github.com/RVEsteban/BioEvo" target="_blank" rel="noopener noreferrer">Código ↗</a>
+        </div>
+        <div class="drawer" data-drawer>
+          <button type="button" class="drawer-btn" aria-expanded="false" aria-controls="log-fermentlab">Historial de versiones <span class="chev" aria-hidden="true">▾</span></button>
+          <div class="drawer-body" id="log-fermentlab"><div class="drawer-inner">
+            <ol class="log">
+              <li>
+                <div class="log-h"><strong>v1.0.0</strong><em>release</em></div>
+                <ul>
+                  <li>Motor numérico de ecuaciones diferenciales acopladas con bandas de confianza al 95% y disipación térmica metabólica.</li>
+                  <li>6 presets calibrados: Vino de frutas, Hidromiel, Cerveza Ale, Chicha Andina, Sake (Koji paralelo) y Base destilable.</li>
+                  <li>Balance de masa exacto (azúcares, DAP/YAN, SO₂ molecular según pH, cebado en botella) y termodinámica por altitud.</li>
+                  <li>Auditoría cuantitativa de riesgos de parada de fermentación, contaminación y producción de alcoholes superiores.</li>
+                </ul>
+              </li>
+            </ol>
+          </div></div>
+        </div>
+      </article>
+
+      <article class="card reveal" style="--i:5" data-cat="texto-ia" data-status="wip" data-search="cronos desktop literatura cientifica texto ia llm ollama sintesis en desarrollo">
         <div class="card-top"><h3>Cronos Desktop</h3><span class="status wip">En desarrollo</span></div>
         <p>Extractor y sintetizador de literatura científica potenciado por LLMs locales (Ollama).</p>
         <div><span class="tech-badge">Python</span><span class="tech-badge">Local LLM</span><span class="tech-badge">Texto / IA</span></div>
@@ -572,6 +621,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 60; pointer-event
           <p>Los modelos de lenguaje locales (Ollama/LLMs) generan respuestas probabilísticas y pueden incurrir en alucinaciones u omisiones. <strong>Es obligación del investigador verificar cualquier síntesis, metadato o referencia contra la literatura primaria antes de incorporarla en manuscritos revisados por pares o tesis de grado.</strong></p>
           <h5>Descargo Bioestadístico y Ecológico (BioEvo Stats)</h5>
           <p>BioEvo Stats es un asistente técnico de maquetación en LaTeX y cálculo exploratorio. Las pruebas de hipótesis (Shapiro-Wilk, <em>t</em>-Student, $\chi^2$) y los índices ecológicos deben ser evaluados e interpretados bajo el criterio del investigador.</p>
+          <h5>Descargo sobre Simulación de Bioprocesos (BioEvo FermentLab)</h5>
+          <p>BioEvo FermentLab entrega proyecciones numéricas basadas en modelos cinéticos teóricos con fines educativos y de diseño experimental. Las dosificaciones, el control sanitario, la seguridad alimentaria y el cumplimiento normativo de cualquier fermentación real son responsabilidad exclusiva del usuario.</p>
         </div>
       </details>
 
@@ -582,10 +633,10 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 60; pointer-event
           <h5>Cumplimiento Habeas Data (Ley 1581 de 2012 - Colombia)</h5>
           <p>BioEvo Core actúa como Responsable del Tratamiento de los datos mínimos de contacto que proporciones voluntariamente vía correo electrónico o canales de soporte. De conformidad con la Ley Estatutaria 1581 de 2012 y el Decreto 1377 de 2013, garantizamos tus derechos a conocer, actualizar, rectificar y suprimir tus datos personales.</p>
           <h5>Arquitectura Zero-Cloud (Sin Telemetría)</h5>
-          <p>Nuestras aplicaciones de escritorio (<em>BioEvo Stats</em> y <em>Cronos</em>) operan bajo el paradigma <strong>100% Local-First</strong>:</p>
+          <p>Nuestras aplicaciones (<em>BioEvo Stats</em>, <em>BioEvo FermentLab</em> y <em>Cronos</em>) operan bajo el paradigma <strong>100% Local-First</strong>:</p>
           <ul>
             <li>No incorporan módulos de telemetría, analítica oculta, identificadores de máquina ni rastreo de uso.</li>
-            <li>Tus archivos tabulares (CSV, TSV, Excel), documentos PDF y resultados bioestadísticos jamás son transmitidos a servidores remotos ni a la nube de BioEvo Core.</li>
+            <li>Tus archivos tabulares (CSV, TSV, Excel), formulaciones experimentales, documentos PDF y resultados bioestadísticos jamás son transmitidos a servidores remotos ni a la nube de BioEvo Core.</li>
           </ul>
           <h5>Alojamiento e Infraestructura Técnica</h5>
           <p>Este sitio web estático está alojado en la infraestructura de <em>GitHub Pages</em> (GitHub Inc. / Microsoft Corporation). Los registros técnicos de conexión (dirección IP de consulta, encabezados de agente de usuario y sellos de tiempo) son tratados de forma aislada por GitHub para fines de seguridad operativa y mitigación de ataques DoS bajo sus propias políticas de privacidad corporativas.</p>
@@ -959,4 +1010,3 @@ addEventListener('load', syncInd);
 addEventListener('resize', syncInd);
 </script>
 </body>
-</html>
