@@ -1,0 +1,2278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BioEvo FermentLab | Simulador Cinético de Bioprocesos</title>
+<meta name="description" content="Simulador interactivo local-first de bebidas fermentadas y bioprocesos: cinética acoplada (Monod, Rosso, Levenspiel), balance de masa, termodinámica por altitud y auditoría probabilística de riesgos.">
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1117'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-opacity='.35' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2338bdf8'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #1c222b;
+  --border: #30363d;
+  --text-main: #e6edf3;
+  --text-dim: #8b949e;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --on-accent: #0d1117;
+  --ok: #3fb950;
+  --warn: #d29922;
+  --danger: #f85149;
+  --purple: #a78bfa;
+  --pink: #f472b6;
+  --glow: rgba(56,189,248,.16);
+  --grid-line: rgba(230,237,243,.04);
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.22,.8,.3,1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); }
+body {
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: var(--font-family);
+  line-height: 1.5;
+  overflow-x: hidden;
+  font-variant-numeric: tabular-nums;
+}
+body.locked { overflow: hidden; }
+::selection { background: var(--accent); color: var(--on-accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px;
+}
+
+/* Ambient Background */
+.bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bg::before {
+  content: ""; position: absolute; inset: 0;
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 20%, transparent 80%);
+}
+.orb { position: absolute; border-radius: 50%; filter: blur(110px); }
+.o1 { width: 520px; height: 520px; left: -160px; top: -140px; background: var(--glow); }
+.o2 { width: 460px; height: 460px; right: -160px; top: 50vh; background: rgba(167,139,250,.10); }
+
+/* Header */
+header {
+  position: sticky; top: 0; z-index: 30;
+  background: rgba(13,17,23,.86);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.nav {
+  max-width: 1440px; margin: 0 auto; padding: .75rem 1.5rem;
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+}
+.brand-group { display: flex; align-items: center; gap: .9rem; }
+.brand { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: .55rem; color: var(--text-main); text-decoration: none; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--glow); } 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.ver-pill {
+  font: .7rem var(--mono); color: var(--accent); background: rgba(56,189,248,.1);
+  border: 1px solid rgba(56,189,248,.35); padding: 2px 8px; border-radius: 999px;
+}
+.nav-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  padding: .45rem .85rem; border-radius: 6px; font: 600 .8rem var(--font-family);
+  cursor: pointer; text-decoration: none; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--on-accent);
+  transition: transform .18s var(--ease), background .2s, border-color .2s, color .2s, box-shadow .2s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); transform: translateY(-1px); }
+.btn:active { transform: scale(.98); }
+.btn-outline { background: transparent; border-color: var(--border); color: var(--text-main); }
+.btn-outline:hover { background: rgba(56,189,248,.08); border-color: var(--accent); color: var(--accent); }
+.btn-active { background: rgba(63,185,80,.16); border-color: var(--ok); color: var(--ok); }
+.btn-active:hover { background: rgba(63,185,80,.25); border-color: var(--ok); color: var(--ok); }
+
+/* Layout Shell */
+.wrap { max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+
+/* Presets & Objective Bar */
+.top-strip {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: .9rem 1.1rem; margin-bottom: 1.25rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.strip-block { display: flex; flex-direction: column; gap: .4rem; }
+.strip-label { font: 600 .68rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim); }
+.preset-pills { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pill-btn {
+  border: 1px solid var(--border); background: var(--bg); color: var(--text-dim);
+  padding: .38rem .75rem; border-radius: 7px; font: 600 .8rem var(--font-family);
+  cursor: pointer; transition: all .2s var(--ease); display: inline-flex; align-items: center; gap: .35rem;
+}
+.pill-btn:hover { color: var(--text-main); border-color: #48525e; }
+.pill-btn.active {
+  background: rgba(56,189,248,.14); border-color: var(--accent); color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(56,189,248,.25);
+}
+.purpose-select {
+  background: var(--bg); color: var(--text-main); border: 1px solid var(--border);
+  border-radius: 7px; padding: .42rem .8rem; font: 600 .82rem var(--font-family);
+  cursor: pointer; min-width: 240px;
+}
+.purpose-select:focus { border-color: var(--accent); }
+
+/* Main Grid */
+.workspace {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .workspace { grid-template-columns: 1fr; }
+}
+
+/* Panels / Cards */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1.15rem; position: relative;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  margin-bottom: .9rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border);
+}
+.card-title { font-size: .95rem; font-weight: 700; display: flex; align-items: center; gap: .5rem; }
+.eyebrow-tag { font: .68rem var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
+
+/* Controls Sidebar */
+.controls-stack { display: flex; flex-direction: column; gap: 1rem; }
+.ctrl-section {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .85rem;
+}
+.ctrl-sec-title {
+  font: 700 .7rem var(--mono); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: .75rem; display: flex; justify-content: space-between; align-items: center;
+}
+.ctrl-row { margin-bottom: .8rem; }
+.ctrl-row:last-child { margin-bottom: 0; }
+.ctrl-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .32rem; }
+.ctrl-top label { font-size: .8rem; color: var(--text-main); font-weight: 500; }
+.ctrl-top .unit { font: .72rem var(--mono); color: var(--text-dim); }
+.num-input {
+  width: 78px; background: var(--surface); color: var(--accent); border: 1px solid var(--border);
+  border-radius: 5px; padding: .18rem .4rem; font: 600 .8rem var(--mono); text-align: right;
+}
+.num-input:focus { border-color: var(--accent); }
+input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 5px;
+  background: var(--border); border-radius: 999px; outline: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0 0 2px rgba(56,189,248,.3);
+  transition: transform .15s;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+input[type="range"]::-moz-range-thumb {
+  width: 15px; height: 15px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg);
+}
+select.ctrl-select {
+  width: 100%; background: var(--surface); color: var(--text-main);
+  border: 1px solid var(--border); border-radius: 6px; padding: .45rem .65rem;
+  font: 500 .82rem var(--font-family); cursor: pointer;
+}
+.strain-specs {
+  margin-top: .55rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem;
+  font: .7rem var(--mono); color: var(--text-dim);
+}
+.strain-specs div { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: .3rem .4rem; text-align: center; }
+.strain-specs b { display: block; color: var(--text-main); font-size: .74rem; }
+.ctrl-hint { font-size: .72rem; color: var(--text-dim); margin-top: .25rem; }
+
+/* Right Column Content */
+.main-col { display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* KPI Strip */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem;
+}
+.kpi {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+  padding: .85rem .95rem; position: relative; overflow: hidden;
+  transition: border-color .25s;
+}
+.kpi:hover { border-color: #48525e; }
+.kpi::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent);
+}
+.kpi.ok::before { background: var(--ok); }
+.kpi.warn::before { background: var(--warn); }
+.kpi.danger::before { background: var(--danger); }
+.kpi.purple::before { background: var(--purple); }
+.kpi-label { font: 600 .67rem var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--text-dim); }
+.kpi-val { font: 700 1.32rem var(--mono); color: var(--text-main); margin: .2rem 0 .1rem; }
+.kpi-sub { font: .72rem var(--mono); color: var(--text-dim); display: flex; justify-content: space-between; gap: .3rem; flex-wrap: wrap; }
+.delta { font-weight: 700; padding: 0 4px; border-radius: 3px; }
+.delta.pos { color: var(--ok); background: rgba(63,185,80,.12); }
+.delta.neg { color: var(--danger); background: rgba(248,81,73,.12); }
+.delta.neu { color: var(--accent); background: rgba(56,189,248,.12); }
+
+/* Purpose Verdict Banner */
+.verdict-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: .75rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+  font-size: .84rem;
+}
+.verdict-bar.ok { border-left: 3px solid var(--ok); }
+.verdict-bar.warn { border-left: 3px solid var(--warn); }
+.verdict-bar.danger { border-left: 3px solid var(--danger); }
+.verdict-badge {
+  font: 700 .72rem var(--mono); text-transform: uppercase; padding: 3px 8px; border-radius: 999px;
+}
+.verdict-bar.ok .verdict-badge { background: rgba(63,185,80,.15); color: var(--ok); border: 1px solid rgba(63,185,80,.4); }
+.verdict-bar.warn .verdict-badge { background: rgba(210,153,34,.15); color: var(--warn); border: 1px solid rgba(210,153,34,.4); }
+.verdict-bar.danger .verdict-badge { background: rgba(248,81,73,.15); color: var(--danger); border: 1px solid rgba(248,81,73,.4); }
+
+/* Visual Bioreactor + Chart Split */
+.viz-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) 265px; gap: 1.15rem; align-items: stretch;
+}
+@media (max-width: 1240px) {
+  .viz-grid { grid-template-columns: 1fr; }
+}
+
+/* Tabs */
+.tabs {
+  display: flex; gap: .3rem; flex-wrap: wrap; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: .25rem;
+}
+.tab-btn {
+  border: 0; background: transparent; color: var(--text-dim); padding: .38rem .7rem;
+  border-radius: 6px; font: 600 .77rem var(--font-family); cursor: pointer; transition: all .2s;
+}
+.tab-btn:hover { color: var(--text-main); }
+.tab-btn.active { background: var(--surface-2); color: var(--accent); box-shadow: 0 0 0 1px var(--border); }
+
+.canvas-box {
+  position: relative; width: 100%; height: 340px; margin-top: .75rem;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+}
+.canvas-box canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.chart-legend {
+  display: flex; flex-wrap: wrap; gap: .9rem; margin-top: .65rem; font: .74rem var(--mono); color: var(--text-dim);
+}
+.leg-item { display: inline-flex; align-items: center; gap: .38rem; }
+.leg-swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.leg-swatch.dashed { border-top: 2px dashed var(--text-dim); height: 0; background: none !important; }
+.leg-swatch.band { height: 10px; opacity: .35; border-radius: 2px; }
+
+/* Tooltip */
+.chart-tip {
+  position: absolute; pointer-events: none; z-index: 10;
+  background: rgba(13,17,23,.95); border: 1px solid var(--accent);
+  border-radius: 7px; padding: .55rem .7rem; font: .74rem var(--mono);
+  color: var(--text-main); min-width: 175px; box-shadow: 0 10px 26px rgba(0,0,0,.6);
+  display: none;
+}
+.chart-tip h6 { color: var(--accent); font-size: .76rem; margin-bottom: .3rem; border-bottom: 1px solid var(--border); padding-bottom: .2rem; }
+.tip-row { display: flex; justify-content: space-between; gap: .8rem; margin: .15rem 0; }
+
+/* Live Bioreactor Panel */
+.reactor-card { display: flex; flex-direction: column; justify-content: space-between; }
+.reactor-canvas-wrap {
+  width: 100%; height: 225px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden; position: relative;
+}
+.reactor-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+.reactor-readout {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .7rem;
+}
+.r-stat {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .4rem .5rem;
+}
+.r-stat small { display: block; font: .64rem var(--mono); color: var(--text-dim); text-transform: uppercase; }
+.r-stat b { font: 700 .84rem var(--mono); color: var(--text-main); }
+.scrubber {
+  margin-top: .75rem; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 7px; padding: .55rem .65rem;
+}
+.scrubber-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .35rem; font: 600 .74rem var(--mono); }
+.play-btn {
+  background: var(--surface); border: 1px solid var(--border); color: var(--accent);
+  border-radius: 5px; padding: .15rem .5rem; font: 700 .72rem var(--mono); cursor: pointer;
+}
+.play-btn:hover { border-color: var(--accent); }
+
+/* Lower 2-Column Engineering Grid */
+.eng-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+@media (max-width: 960px) { .eng-grid { grid-template-columns: 1fr; } }
+
+/* Mass Balance Table */
+.eng-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.eng-table th, .eng-table td {
+  padding: .5rem .55rem; border-bottom: 1px solid var(--border); text-align: left;
+}
+.eng-table th { font: 600 .68rem var(--mono); text-transform: uppercase; color: var(--text-dim); letter-spacing: .05em; }
+.eng-table td.val { font: 600 .82rem var(--mono); color: var(--accent); text-align: right; white-space: nowrap; }
+.eng-table tr:last-child td { border-bottom: 0; }
+.sub-note { font-size: .74rem; color: var(--text-dim); margin-top: .75rem; padding: .55rem .75rem; border-left: 2px solid var(--accent); background: var(--bg); border-radius: 0 6px 6px 0; }
+
+/* Risk Audit Bars */
+.risk-list { display: flex; flex-direction: column; gap: .75rem; }
+.risk-item {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .65rem .8rem;
+}
+.risk-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .35rem; }
+.risk-name { font-size: .82rem; font-weight: 600; color: var(--text-main); }
+.risk-pct { font: 700 .78rem var(--mono); }
+.risk-track { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-bottom: .38rem; }
+.risk-fill { height: 100%; border-radius: 999px; transition: width .35s var(--ease), background .3s; }
+.risk-desc { font-size: .75rem; color: var(--text-dim); line-height: 1.4; }
+
+/* Schedule Timeline */
+.sched-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; margin-top: .5rem;
+}
+.sched-step {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .75rem;
+  border-top: 2px solid var(--accent);
+}
+.sched-step .day-tag { font: 700 .7rem var(--mono); color: var(--accent); text-transform: uppercase; }
+.sched-step h4 { font-size: .84rem; margin: .25rem 0; }
+.sched-step p { font-size: .76rem; color: var(--text-dim); }
+
+/* Modals */
+.modal {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  padding: 1.25rem; background: rgba(0,0,0,.72); opacity: 0; visibility: hidden;
+  transition: opacity .25s, visibility 0s linear .25s;
+}
+.modal.open { opacity: 1; visibility: visible; backdrop-filter: blur(5px); transition-delay: 0s; }
+.modal-box {
+  position: relative; width: 100%; max-width: 780px; max-height: 88vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.6rem;
+}
+.modal-close {
+  position: absolute; top: .8rem; right: .8rem; background: transparent; border: 0;
+  color: var(--text-dim); font-size: 1.2rem; cursor: pointer; width: 2rem; height: 2rem; border-radius: 6px;
+}
+.modal-close:hover { background: var(--bg); color: var(--text-main); }
+.eq-box {
+  background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0; padding: .65rem .85rem; margin: .55rem 0;
+  font: .8rem/1.6 var(--mono); color: var(--text-main); overflow-x: auto;
+}
+.modal-box h3 { font-size: 1.15rem; margin-bottom: .4rem; }
+.modal-box h4 { font-size: .9rem; color: var(--accent); margin: 1rem 0 .3rem; }
+.modal-box p, .modal-box li { font-size: .83rem; color: var(--text-dim); margin-bottom: .35rem; }
+.modal-box ul { padding-left: 1.2rem; }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 80;
+  background: var(--surface-2); border: 1px solid var(--ok); color: var(--text-main);
+  padding: .6rem 1rem; border-radius: 8px; font: 600 .8rem var(--mono);
+  box-shadow: 0 12px 28px rgba(0,0,0,.55);
+  opacity: 0; transform: translateY(10px); pointer-events: none; transition: all .25s var(--ease);
+}
+.toast.show { opacity: 1; transform: none; }
+
+footer {
+  max-width: 1440px; margin: 1rem auto 0; padding: 1.5rem; text-align: center;
+  border-top: 1px solid var(--border); font-size: .8rem; color: var(--text-dim);
+}
+footer a { color: var(--accent); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i></div>
+
+<header>
+  <div class="nav">
+    <div class="brand-group">
+      <a class="brand" href="../"><span class="dot"></span>BioEvo FermentLab</a>
+      <span class="ver-pill">v1.0.0 · EDO Local</span>
+    </div>
+    <div class="nav-actions">
+      <a class="btn btn-outline" href="../">← BioEvo Core</a>
+      <button type="button" class="btn btn-outline" id="btnCompare" title="Fijar esta simulación como línea base para comparar cambios">📌 Fijar Escenario A</button>
+      <button type="button" class="btn btn-outline" id="btnMath">∑ Modelo Matemático</button>
+      <button type="button" class="btn btn-outline" id="btnCSV">⬇ CSV Cinético</button>
+      <button type="button" class="btn" id="btnReport">📋 Copiar Protocolo</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Presets & Purpose Strip -->
+  <section class="top-strip" aria-label="Configuración rápida de matriz y propósito">
+    <div class="strip-block">
+      <span class="strip-label">01 · Matriz / Bebida Base (Presets calibrados)</span>
+      <div class="preset-pills" id="presetBar">
+        <button type="button" class="pill-btn active" data-preset="fruit_wine">🍇 Vino de Frutas</button>
+        <button type="button" class="pill-btn" data-preset="mead">🍯 Hidromiel</button>
+        <button type="button" class="pill-btn" data-preset="ale">🍺 Cerveza Ale</button>
+        <button type="button" class="pill-btn" data-preset="chicha">🌽 Chicha Andina</button>
+        <button type="button" class="pill-btn" data-preset="sake">🍚 Sake (Koji)</button>
+        <button type="button" class="pill-btn" data-preset="distill">⚗️ Base Destilable</button>
+      </div>
+    </div>
+    <div class="strip-block">
+      <label class="strip-label" for="purposeSelect">02 · Propósito del Bioproceso</label>
+      <select id="purposeSelect" class="purpose-select">
+        <option value="dry">Seco / Máxima Atenuación (FG ≤ 1.000)</option>
+        <option value="semidry" selected>Semi-Seco / Balanceado (10–25 g/L residual)</option>
+        <option value="sweet">Dulce / Postre (35–80 g/L residual)</option>
+        <option value="distill">Alto Rendimiento Etanólico (Destilación)</option>
+        <option value="probiotic">Perfil Ácido / Refrescante (LAB / Baja graduación)</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left Sidebar: Interactive Parameters -->
+    <aside class="card" aria-label="Parámetros de entrada del bioproceso">
+      <div class="card-head">
+        <span class="card-title">Parámetros del Mosto</span>
+        <button type="button" class="play-btn" id="btnReset">↺ Restablecer</button>
+      </div>
+
+      <div class="controls-stack">
+        <!-- Strain & Inoculum -->
+        <div class="ctrl-section">
+          <div class="ctrl-sec-title"><span>Inóculo Microbiano</span><span id="strainTag">S. cerevisiae</span></div>
+          <div class="ctrl-row">
+            <select id="strainSelect" class="ctrl-select" aria-label="Cepa microbiana"></select>
+            <div class="strain-specs" id="strainSpecs"></div>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inPitch">Tasa de inóculo <span class="unit">(g/L seco)</span></label>
+              <input type="number" id="numPitch" class="num-input" step="0.05" min="0.05" max="2.50">
+            </div>
+            <input type="range" id="inPitch" min="0.05" max="2.50" step="0.05">
+          </div>
+        </div>
+
+        <!-- Substrate & Volume -->
+        <div class="ctrl-section">
+          <div class="ctrl-sec-title"><span>Sustrato y Escala</span><span id="sgLiveTag">SG 1.092</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inVol">Volumen del lote <span class="unit">(L)</span></label>
+              <input type="number" id="numVol" class="num-input" step="0.5" min="1" max="500">
+            </div>
+            <input type="range" id="inVol" min="1" max="200" step="0.5">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inBrix">Sólidos solubles iniciales <span class="unit">(°Brix)</span></label>
+              <input type="number" id="numBrix" class="num-input" step="0.2" min="4" max="36">
+            </div>
+            <input type="range" id="inBrix" min="4" max="36" step="0.2">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inFermFrac">Fracción fermentable <span class="unit">(%)</span></label>
+              <input type="number" id="numFermFrac" class="num-input" step="1" min="55" max="100">
+            </div>
+            <input type="range" id="inFermFrac" min="55" max="100" step="1">
+            <p class="ctrl-hint" id="fermHint">Fruta/miel ~95–100%. Malta ~72–82%. Sake incluye hidrólisis enzimática.</p>
+          </div>
+          <div class="ctrl-row" id="rowStarch" style="display:none">
+            <div class="ctrl-top">
+              <label for="inStarch">Almidón / Dextrinas Koji <span class="unit">(g/L)</span></label>
+              <input type="number" id="numStarch" class="num-input" step="5" min="0" max="260">
+            </div>
+            <input type="range" id="inStarch" min="0" max="260" step="5">
+          </div>
+        </div>
+
+        <!-- Environment & Nutrition -->
+        <div class="ctrl-section">
+          <div class="ctrl-sec-title"><span>Ambiente y Nutrición</span><span id="bpTag">74.5 kPa</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inTemp">Temperatura ambiente <span class="unit">(°C)</span></label>
+              <input type="number" id="numTemp" class="num-input" step="0.5" min="6" max="40">
+            </div>
+            <input type="range" id="inTemp" min="6" max="40" step="0.5">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inPh">pH inicial del mosto</label>
+              <input type="number" id="numPh" class="num-input" step="0.05" min="2.6" max="6.2">
+            </div>
+            <input type="range" id="inPh" min="2.6" max="6.2" step="0.05">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inYan">YAN inicial <span class="unit">(mg N/L)</span></label>
+              <input type="number" id="numYan" class="num-input" step="5" min="15" max="450">
+            </div>
+            <input type="range" id="inYan" min="15" max="450" step="5">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inAlt">Altitud de operación <span class="unit">(m s.n.m.)</span></label>
+              <input type="number" id="numAlt" class="num-input" step="10" min="0" max="4500">
+            </div>
+            <input type="range" id="inAlt" min="0" max="4000" step="25">
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-top">
+              <label for="inDays">Horizonte de simulación <span class="unit">(días)</span></label>
+              <input type="number" id="numDays" class="num-input" step="1" min="5" max="60">
+            </div>
+            <input type="range" id="inDays" min="5" max="60" step="1">
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Simulation Results -->
+    <div class="main-col">
+      <!-- Purpose Evaluation Banner -->
+      <div class="verdict-bar ok" id="verdictBar">
+        <div>
+          <strong id="verdictTitle">Alineación con el propósito: Óptima</strong>
+          <div id="verdictMsg" style="color:var(--text-dim);font-size:.8rem;margin-top:.1rem"></div>
+        </div>
+        <span class="verdict-badge" id="verdictBadge">APROBADO</span>
+      </div>
+
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Indicadores clave proyectados">
+        <div class="kpi ok" id="kpiAbvCard">
+          <div class="kpi-label">Alcohol Final (% ABV)</div>
+          <div class="kpi-val" id="kpiAbv">0.00%</div>
+          <div class="kpi-sub"><span id="kpiAbvCI">IC 95%: —</span><span id="deltaAbv"></span></div>
+        </div>
+        <div class="kpi" id="kpiFgCard">
+          <div class="kpi-label">Gravedad Final (FG)</div>
+          <div class="kpi-val" id="kpiFg">1.000</div>
+          <div class="kpi-sub"><span id="kpiResSugar">0.0 g/L res.</span><span id="deltaFg"></span></div>
+        </div>
+        <div class="kpi purple">
+          <div class="kpi-label">Fin de Fase Activa</div>
+          <div class="kpi-val" id="kpiTime">0.0 d</div>
+          <div class="kpi-sub"><span id="kpiLag">Latencia: 0.0 h</span><span id="deltaTime"></span></div>
+        </div>
+        <div class="kpi" id="kpiPhCard">
+          <div class="kpi-label">pH Final / Acidez</div>
+          <div class="kpi-val" id="kpiPh">3.30</div>
+          <div class="kpi-sub"><span id="kpiAcid">+0.0 g/L ác.</span></div>
+        </div>
+        <div class="kpi warn" id="kpiTempCard">
+          <div class="kpi-label">Pico Térmico Interno</div>
+          <div class="kpi-val" id="kpiPeakT">21.5 °C</div>
+          <div class="kpi-sub"><span id="kpiPeakW">0.0 W máx</span></div>
+        </div>
+        <div class="kpi" id="kpiCo2Card">
+          <div class="kpi-label">CO₂ Total (Altitud)</div>
+          <div class="kpi-val" id="kpiCo2">0 L</div>
+          <div class="kpi-sub"><span id="kpiPeakBpm">0 burb/min</span></div>
+        </div>
+      </section>
+
+      <!-- Charts + Live Bioreactor -->
+      <div class="viz-grid">
+        <section class="card">
+          <div class="card-head" style="margin-bottom:.6rem">
+            <div>
+              <span class="eyebrow-tag">Integración Numérica · dt = 0.10 d</span>
+              <div class="card-title">Dinámica Cinética y Perfiles</div>
+            </div>
+            <div class="tabs" role="tablist" id="chartTabs">
+              <button type="button" class="tab-btn active" data-tab="kinetics">Cinética (SG / ABV)</button>
+              <button type="button" class="tab-btn" data-tab="biomass">Biomasa · YAN · pH</button>
+              <button type="button" class="tab-btn" data-tab="thermo">Calor &amp; CO₂</button>
+              <button type="button" class="tab-btn" data-tab="sensory">Perfil Sensorial</button>
+            </div>
+          </div>
+
+          <div class="canvas-box" id="chartBox">
+            <canvas id="mainChart"></canvas>
+            <div class="chart-tip" id="chartTip"></div>
+          </div>
+          <div class="chart-legend" id="chartLegend"></div>
+        </section>
+
+        <!-- Interactive Live Bioreactor Visualizer -->
+        <section class="card reactor-card">
+          <div>
+            <div class="card-head" style="margin-bottom:.6rem;padding-bottom:.5rem">
+              <span class="card-title" style="font-size:.88rem">Biorreactor en Vivo</span>
+              <span class="eyebrow-tag" id="phaseBadge">LATENCIA</span>
+            </div>
+            <div class="reactor-canvas-wrap">
+              <canvas id="reactorCanvas"></canvas>
+            </div>
+            <div class="reactor-readout">
+              <div class="r-stat"><small>Gravedad / Brix</small><b id="rSg">1.090 · 21.5°</b></div>
+              <div class="r-stat"><small>Alcohol (% ABV)</small><b id="rAbv">0.00%</b></div>
+              <div class="r-stat"><small>T° Núcleo / pH</small><b id="rTp">20.0°C · 3.60</b></div>
+              <div class="r-stat"><small>Airlock (est.)</small><b id="rBpm">0.0 /min</b></div>
+            </div>
+          </div>
+          <div class="scrubber">
+            <div class="scrubber-top">
+              <span id="scrubLabel">Día 0.0 / 21.0</span>
+              <button type="button" class="play-btn" id="btnPlay">▶ Reproducir</button>
+            </div>
+            <input type="range" id="timeScrub" min="0" max="100" step="1" value="0" aria-label="Línea de tiempo del biorreactor">
+          </div>
+        </section>
+      </div>
+
+      <!-- Engineering Mass Balance + Probabilistic Risk Audit -->
+      <div class="eng-grid">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow-tag">Estequiometría · Gay-Lussac Modificado</span>
+              <div class="card-title">Balance de Masa, Nutrición y Altitud</div>
+            </div>
+          </div>
+          <table class="eng-table" id="massTable">
+            <thead><tr><th>Parámetro / Insumo</th><th style="text-align:right">Valor Calculado</th></tr></thead>
+            <tbody id="massBody"></tbody>
+          </table>
+          <div class="sub-note" id="altitudeNote"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow-tag">Evaluación Probabilística</span>
+              <div class="card-title">Auditoría de Riesgos del Bioproceso</div>
+            </div>
+            <span class="eyebrow-tag" id="overallRiskTag">RIESGO BAJO</span>
+          </div>
+          <div class="risk-list" id="riskList"></div>
+        </section>
+      </div>
+
+      <!-- Actionable Protocol Schedule -->
+      <section class="card">
+        <div class="card-head" style="margin-bottom:.65rem">
+          <div>
+            <span class="eyebrow-tag">Hoja de Ruta Operativa</span>
+            <div class="card-title">Protocolo Dinámico de Intervención (Basado en tu Simulación)</div>
+          </div>
+        </div>
+        <div class="sched-grid" id="schedGrid"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  BioEvo FermentLab v1.0.0 · Parte de <a href="../">BioEvo Core</a> · Cómputo 100% local sin telemetría · Desarrollado por Esteban Rosero.<br>
+  Las proyecciones se basan en modelos cinéticos determinísticos con bandas de incertidumbre al 95%; valide siempre con densímetro/refractómetro y control sanitario real.
+</footer>
+
+<!-- Mathematical Basis Modal -->
+<div class="modal" id="mathModal" role="dialog" aria-modal="true" aria-labelledby="mathTitle" aria-hidden="true">
+  <div class="modal-box">
+    <button type="button" class="modal-close" data-close aria-label="Cerrar">✕</button>
+    <h3 id="mathTitle">Fundamento Matemático y Referencias Científicas</h3>
+    <p>El motor resuelve un sistema acoplado de ecuaciones diferenciales ordinarias (EDO) con paso temporal fijo <code>dt = 0.10 d</code> (2.4 h) y calcula un envolvente de incertidumbre (IC 95%) propagando variabilidad biológica real de la cepa (±10% en μ<sub>max</sub>, ±5% en tolerancia etanólica y ±20% en fase de latencia).</p>
+
+    <h4>1. Cinética de Crecimiento y Co-limitación (Monod · Rosso · Levenspiel)</h4>
+    <div class="eq-box">
+      dX/dt = [ μ_max · f_T(T) · f_pH(pH) · (S / (K_S + S)) · (N / (K_N + N)) · (1 - E / E_max)^n - k_d(E, T) ] · X
+    </div>
+    <p>Donde <code>f_T(T)</code> es el modelo cardinal con punto de inflexión (CTMI, Rosso et al., 1993) parametrizado por <code>T_min, T_opt, T_max</code> de cada cepa, y <code>(1 - E/E_max)^n</code> modela la inhibición no lineal por etanol (Levenspiel, 1980).</p>
+
+    <h4>2. Consumo de Sustrato, Sacarificación Paralela (Koji) y Producción de Etanol</h4>
+    <div class="eq-box">
+      dD/dt = -k_enz · f_T_enz(T) · (D / (K_D + D)) &nbsp;&nbsp;[Solo matrices amiláceas / Sake]<br>
+      dS/dt = -(1/Y_XS)·μ·X - m_S·f_T(T)·(S/(K_S + S))·(1 - E/E_max)^0.8·X + 1.11·(-dD/dt)<br>
+      dE/dt = Y_ES · (-dS_cons/dt) &nbsp;&nbsp;(con Y_ES ≈ 0.46–0.48 g EtOH / g hexosa por desvío a glicerol y biomasa)
+    </div>
+
+    <h4>3. Balance Térmico Metabólico y Corrección Barométrica por Altitud</h4>
+    <div class="eq-box">
+      Q_met (W) = [ (-dS_cons/dt) · V · ΔH_ferm ] / 86400 &nbsp;&nbsp;(ΔH_ferm ≈ 555 J/g glucosa)<br>
+      P(h) = 101.325 · (1 - 2.25577×10⁻⁵ · h)^5.25588 &nbsp;(kPa) &nbsp;→&nbsp; V_CO2 = (n_CO2 · R · T) / P(h)
+    </div>
+
+    <h4>4. Equilibrio Molecular de SO₂</h4>
+    <div class="eq-box">
+      SO2_libre_req (mg/L) = SO2_mol_obj · (1 + 10^(pH - 1.81)) &nbsp;&nbsp;[Meta estándar: 0.8 mg/L molecular]
+    </div>
+
+    <h4>Referencias Bibliográficas</h4>
+    <ul>
+      <li>Rosso, L., Lobry, J. R., &amp; Flandrois, J. P. (1993). An unexpected correlation between cardinal temperatures of microbial growth highlighted by a new model. <em>Journal of Theoretical Biology</em>, 162(4), 447–463.</li>
+      <li>Cramer, A. C., Vlassides, S., &amp; Block, D. E. (2002). Kinetic model for nitrogen-limited wine fermentations. <em>Biotechnology and Bioengineering</em>, 77(1), 49–60.</li>
+      <li>Levenspiel, O. (1980). The Monod equation: a revisit and a generalization to product inhibition situations. <em>Biotechnology and Bioengineering</em>, 22(8), 1671–1687.</li>
+      <li>Bely, M., Sablayrolles, J. M., &amp; Barre, P. (1990). Automatic detection of assimilable nitrogen deficiencies during alcoholic fermentation in oenological conditions. <em>Journal of Fermentation and Bioengineering</em>, 70(4), 246–252.</li>
+      <li>Boulton, R. B., Singleton, V. L., Bisson, L. F., &amp; Kunkee, R. E. (1996). <em>Principles and Practices of Winemaking</em>. Chapman &amp; Hall.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== BIOLOGICAL STRAINS DATABASE ==================== */
+  const STRAINS = {
+    ec1118: {
+      name: 'S. cerevisiae Bayanus (EC-1118)',
+      short: 'S. bayanus',
+      muMax: 1.55,    // 1/day
+      eMax: 18.0,     // % ABV tolerance (approx 142 g/L)
+      tMin: 8.0, tOpt: 22.0, tMax: 35.0,
+      yanNeed: 'Baja', yanFactor: 0.78, // mg N per g/L sugar factor
+      yES: 0.478,     // g ethanol / g sugar
+      acidProd: 0.35, // g/L extra organic acid
+      fuselBias: 0.85,
+      esterBias: 0.90,
+      glycerol: 7.2,  // g/L base
+      lagBase: 0.35,  // days
+      levN: 1.15
+    },
+    d47: {
+      name: 'S. cerevisiae (ICV-D47 / Vino-Miel)',
+      short: 'S. cerevisiae',
+      muMax: 1.35,
+      eMax: 14.5,
+      tMin: 10.0, tOpt: 20.0, tMax: 31.0,
+      yanNeed: 'Media', yanFactor: 0.95,
+      yES: 0.470,
+      acidProd: 0.45,
+      fuselBias: 1.25,
+      esterBias: 1.35,
+      glycerol: 9.0,
+      lagBase: 0.45,
+      levN: 1.25
+    },
+    us05: {
+      name: 'S. cerevisiae Ale (US-05)',
+      short: 'S. cerevisiae Ale',
+      muMax: 1.48,
+      eMax: 11.5,
+      tMin: 11.0, tOpt: 20.5, tMax: 32.0,
+      yanNeed: 'Media', yanFactor: 0.90,
+      yES: 0.465,
+      acidProd: 0.30,
+      fuselBias: 0.95,
+      esterBias: 0.85,
+      glycerol: 6.5,
+      lagBase: 0.40,
+      levN: 1.30
+    },
+    kveik: {
+      name: 'S. cerevisiae Kveik (Voss / Termotolerante)',
+      short: 'Kveik',
+      muMax: 2.30,
+      eMax: 13.0,
+      tMin: 16.0, tOpt: 34.0, tMax: 43.0,
+      yanNeed: 'Alta', yanFactor: 1.25,
+      yES: 0.468,
+      acidProd: 0.55,
+      fuselBias: 0.70,
+      esterBias: 1.45,
+      glycerol: 7.5,
+      lagBase: 0.18,
+      levN: 1.20
+    },
+    chicha_cons: {
+      name: 'Consorcio Andino (S. cerevisiae + Lactobacillus)',
+      short: 'Consorcio LAB',
+      muMax: 1.40,
+      eMax: 9.0,
+      tMin: 10.0, tOpt: 24.0, tMax: 37.0,
+      yanNeed: 'Baja', yanFactor: 0.72,
+      yES: 0.415,     // heterolactic / lactic diversion
+      acidProd: 3.40, // strong lactic acidification
+      fuselBias: 1.05,
+      esterBias: 1.15,
+      glycerol: 6.8,
+      lagBase: 0.30,
+      levN: 1.40,
+      isLab: true
+    },
+    kyokai7: {
+      name: 'S. cerevisiae Sake (Kyokai No. 7 + A. oryzae)',
+      short: 'Koji + K7',
+      muMax: 1.28,
+      eMax: 19.5,
+      tMin: 5.0, tOpt: 15.0, tMax: 29.0,
+      yanNeed: 'Media', yanFactor: 0.85,
+      yES: 0.476,
+      acidProd: 0.95,
+      fuselBias: 0.90,
+      esterBias: 1.40,
+      glycerol: 8.4,
+      lagBase: 0.55,
+      levN: 1.10,
+      hasKoji: true
+    }
+  };
+
+  /* ==================== BEVERAGE PRESETS ==================== */
+  const PRESETS = {
+    fruit_wine: {
+      label: 'Vino de Frutas (Mora / Isabella)',
+      purpose: 'semidry',
+      strain: 'ec1118',
+      vol: 10.0, brix: 22.0, fermFrac: 96, starch: 0,
+      temp: 19.0, ph: 3.45, yan: 165, pitch: 0.30, alt: 2527, days: 21,
+      liquidColor: ['#9f1239', '#4c0519'],
+      foamColor: 'rgba(251, 113, 133, 0.75)',
+      carbVol: 0.0
+    },
+    mead: {
+      label: 'Hidromiel (Miel Floral)',
+      purpose: 'semidry',
+      strain: 'd47',
+      vol: 12.0, brix: 25.0, fermFrac: 98, starch: 0,
+      temp: 19.5, ph: 3.85, yan: 65, pitch: 0.40, alt: 2527, days: 28,
+      liquidColor: ['#d97706', '#78350f'],
+      foamColor: 'rgba(253, 224, 71, 0.72)',
+      carbVol: 1.5
+    },
+    ale: {
+      label: 'Cerveza Ale (Mosto Malta)',
+      purpose: 'dry',
+      strain: 'us05',
+      vol: 20.0, brix: 13.5, fermFrac: 79, starch: 0,
+      temp: 19.0, ph: 5.25, yan: 230, pitch: 0.60, alt: 2527, days: 14,
+      liquidColor: ['#b45309', '#451a03'],
+      foamColor: 'rgba(254, 243, 199, 0.85)',
+      carbVol: 2.4
+    },
+    chicha: {
+      label: 'Chicha Andina (Maíz + Arrayán)',
+      purpose: 'probiotic',
+      strain: 'chicha_cons',
+      vol: 21.0, brix: 14.0, fermFrac: 86, starch: 25,
+      temp: 18.0, ph: 4.90, yan: 140, pitch: 0.35, alt: 2527, days: 10,
+      liquidColor: ['#eab308', '#854d0e'],
+      foamColor: 'rgba(254, 249, 195, 0.82)',
+      carbVol: 2.1
+    },
+    sake: {
+      label: 'Sake Artesanal (Fermentación Paralela)',
+      purpose: 'dry',
+      strain: 'kyokai7',
+      vol: 8.0, brix: 10.5, fermFrac: 94, starch: 175,
+      temp: 13.5, ph: 4.30, yan: 210, pitch: 0.50, alt: 2527, days: 28,
+      liquidColor: ['#cbd5e1', '#64748b'],
+      foamColor: 'rgba(241, 245, 249, 0.90)',
+      carbVol: 0.0
+    },
+    distill: {
+      label: 'Base Destilable (Alto Rendimiento)',
+      purpose: 'distill',
+      strain: 'ec1118',
+      vol: 40.0, brix: 26.5, fermFrac: 99, starch: 0,
+      temp: 23.0, ph: 4.40, yan: 240, pitch: 0.70, alt: 2527, days: 16,
+      liquidColor: ['#0284c7', '#0c4a6e'],
+      foamColor: 'rgba(186, 230, 253, 0.75)',
+      carbVol: 0.0
+    }
+  };
+
+  /* ==================== APPLICATION STATE ==================== */
+  let state = {
+    preset: 'fruit_wine',
+    purpose: 'semidry',
+    strain: 'ec1118',
+    vol: 10.0,
+    brix: 22.0,
+    fermFrac: 96,
+    starch: 0,
+    temp: 19.0,
+    ph: 3.45,
+    yan: 165,
+    pitch: 0.30,
+    alt: 2527,
+    days: 21,
+    activeTab: 'kinetics',
+    scrubIdx: 0,
+    playing: false
+  };
+
+  let baselineA = null; // Snapshot for A/B comparison
+  let lastResult = null;
+  let hoverIdx = -1;
+
+  /* ==================== DOM HELPERS ==================== */
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const fmt = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '0.00';
+
+  function showToast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  /* ==================== PHYSICAL & THERMODYNAMIC HELPERS ==================== */
+  function brixToSG(bx) {
+    return 1 + (bx / (258.6 - ((bx / 258.2) * 227.1)));
+  }
+
+  function sgToBrix(sg) {
+    if (sg <= 0.990) return 0;
+    return (((182.4601 * sg - 775.6821) * sg + 1262.7794) * sg - 669.5622);
+  }
+
+  function barometricPressureKPa(altMeters) {
+    return 101.325 * Math.pow(1 - 2.25577e-5 * Math.max(0, altMeters), 5.25588);
+  }
+
+  function waterBoilingC(pKPa) {
+    // Antoine equation inverse for water (mmHg)
+    const pMmHg = pKPa * 7.50062;
+    return (1730.63 / (8.07131 - Math.log10(pMmHg))) - 233.426;
+  }
+
+  function ethanolBoilingC(pKPa) {
+    // Antoine equation for ethanol (mmHg)
+    const pMmHg = pKPa * 7.50062;
+    return (1592.864 / (8.1122 - Math.log10(pMmHg))) - 226.184;
+  }
+
+  // Rosso et al. (1993) Cardinal Temperature Model with Inflection (CTMI)
+  function rossoTempMod(T, tMin, tOpt, tMax) {
+    if (T <= tMin || T >= tMax) return 0.0;
+    const num = (T - tMax) * Math.pow(T - tMin, 2);
+    const den = (tOpt - tMin) * ((tOpt - tMin) * (T - tOpt) - (tOpt - tMax) * (tOpt + tMin - 2 * T));
+    if (den <= 0) return 0.0;
+    return Math.max(0, Math.min(1.05, num / den));
+  }
+
+  // Smooth pH cardinal modifier
+  function phMod(ph, isLab) {
+    const pMin = isLab ? 2.8 : 2.55;
+    const pOpt = isLab ? 4.4 : 4.10;
+    const pMax = 6.8;
+    if (ph <= pMin || ph >= pMax) return 0.05;
+    if (ph < pOpt) return 0.25 + 0.75 * Math.pow((ph - pMin) / (pOpt - pMin), 0.75);
+    return Math.max(0.2, 1.0 - 0.55 * Math.pow((ph - pOpt) / (pMax - pOpt), 1.4));
+  }
+
+  /* ==================== COUPLED KINETIC ODE SOLVER ==================== */
+  function runTrajectory(cfg, strain, mult = { mu: 1, emax: 1, lag: 1 }) {
+    const dt = 0.10; // days (2.4 h)
+    const steps = Math.round(cfg.days / dt);
+    const sg0 = brixToSG(cfg.brix);
+    // Total dissolved solids in g/L = Brix% * 10 * SG
+    const totalSolids0 = cfg.brix * 10.0 * sg0;
+    const nonFerm = totalSolids0 * (1 - cfg.fermFrac / 100.0);
+    let S = totalSolids0 * (cfg.fermFrac / 100.0); // fermentable sugar g/L
+    let D = cfg.starch; // hydrolyzable starch/dextrins g/L
+    let X = Math.max(0.02, cfg.pitch * 0.78); // viable dry cell weight g/L
+    let E_gL = 0.0; // ethanol g/L
+    let N = cfg.yan; // mg N/L
+    let A = 0.0; // produced organic acid g/L
+    let pH = cfg.ph;
+    let co2CumG = 0.0; // cumulative g CO2 total batch
+
+    const Emax_gL = strain.eMax * 7.89 * mult.emax; // %ABV -> g/L
+    const Ks = 12.0; // g/L Monod sugar half-saturation
+    const Kn = 24.0 * strain.yanFactor; // mg/L Monod nitrogen half-saturation
+    const Y_XS = 0.085; // g biomass / g sugar
+    const Y_NX = 68.0 * strain.yanFactor; // mg N consumed / g biomass grown
+    const mS_base = 1.65; // g sugar / (g biomass * day) maintenance/stationary fermentation rate
+
+    // Osmotic stress penalty for very high gravity (> 25 Brix)
+    const osmoFactor = cfg.brix > 25 ? Math.max(0.42, 1 - 0.045 * (cfg.brix - 25)) : 1.0;
+
+    // Effective lag duration (days)
+    const tMod0 = Math.max(0.12, rossoTempMod(cfg.temp, strain.tMin, strain.tOpt, strain.tMax));
+    const pitchFactor = Math.pow(0.35 / Math.max(0.05, cfg.pitch), 0.35);
+    const lagDays = Math.min(4.5, strain.lagBase * mult.lag * pitchFactor / Math.pow(tMod0, 0.7) / osmoFactor);
+
+    // Thermal vessel heat transfer coefficient U*A/V scales with V^(-1/3)
+    const pKPa = barometricPressureKPa(cfg.alt);
+    const R_gas = 8.31446; // L·kPa/(mol·K)
+
+    const series = [];
+    let peakTemp = cfg.temp;
+    let peakWatts = 0;
+    let peakBpm = 0;
+    let maxBiomass = X;
+    let totalSugarConsumed = 0;
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i * dt;
+      const abv = E_gL / 7.89;
+      // Apparent Specific Gravity: sugar contribution minus ethanol density depression
+      const sg = Math.max(0.985, 1.0 + 0.000388 * (S + nonFerm) - 0.00188 * abv);
+      const brixApp = Math.max(0, sgToBrix(sg));
+
+      // Compute instantaneous rates at current state
+      const lagRamp = lagDays <= 0.02 ? 1 : (1 / (1 + Math.exp(-6.5 * (t - lagDays) / Math.max(0.25, lagDays))));
+      const fP = phMod(pH, strain.isLab);
+
+      // Estimate current core temp from previous step or base
+      const prevQ = series.length ? series[series.length - 1].watts : 0;
+      const hCoeff = 6.2 * Math.pow(cfg.vol, 0.62); // W/°C ambient dissipation for typical carboy/tank
+      const tCore = cfg.temp + Math.min(11.0, prevQ / Math.max(2.5, hCoeff));
+
+      const fT = rossoTempMod(tCore, strain.tMin, strain.tOpt, strain.tMax);
+      const ethRatio = Math.min(0.999, E_gL / Math.max(10, Emax_gL));
+      const fE = Math.pow(Math.max(0, 1 - ethRatio), strain.levN);
+      const fS = S / (Ks + S);
+      const fN = N / (Kn + N);
+
+      const mu = strain.muMax * mult.mu * lagRamp * fT * fP * fS * fN * fE * osmoFactor;
+
+      // Cell death accelerates near ethanol tolerance or high temperature
+      const heatStress = tCore > (strain.tOpt + 4) ? 0.08 * Math.pow(tCore - (strain.tOpt + 4), 1.45) : 0;
+      const ethStress = ethRatio > 0.72 ? 0.24 * Math.pow((ethRatio - 0.72) / 0.28, 2.0) : 0;
+      const starvStress = (S < 1.5 && D < 1.5) ? 0.07 : 0;
+      const kd = 0.015 + heatStress + ethStress + starvStress;
+
+      // Koji / enzymatic saccharification (starch -> glucose)
+      let rSac = 0;
+      if (D > 0.05) {
+        const kEnz = strain.hasKoji ? 24.0 : 5.5;
+        const fTEnz = Math.max(0.15, Math.min(1.2, 0.35 + (tCore - 8) * 0.045));
+        rSac = kEnz * fTEnz * (D / (45.0 + D)) * Math.max(0.25, 1 - 0.45 * ethRatio);
+      }
+
+      // Sugar consumption: growth-associated + stationary-phase maintenance
+      const growthSugar = (mu / Y_XS) * X;
+      const maintSugar = mS_base * lagRamp * fT * fP * fS * Math.pow(Math.max(0, 1 - ethRatio), 0.78) * (0.35 + 0.65 * Math.sqrt(fN)) * X;
+      let dS_cons = Math.min(S / dt, growthSugar + maintSugar);
+      if (S < 0.05) dS_cons = 0;
+
+      // Ethanol and CO2 production
+      const yEtOH = strain.yES * (tCore > strain.tOpt + 5 ? 0.96 : 1.0);
+      const dE = dS_cons * yEtOH;
+      const dCO2_gL_day = dS_cons * (yEtOH * (44.01 / 46.07));
+      const dCO2_batch_g_day = dCO2_gL_day * cfg.vol;
+
+      // Molar gas volume at local altitude & core temperature
+      const molCO2_day = dCO2_batch_g_day / 44.01;
+      const co2L_day = (molCO2_day * R_gas * (tCore + 273.15)) / pKPa;
+      // Approximate airlock bubble volume ~ 0.45 mL -> bubbles/min
+      const bpm = (co2L_day * 1000 / 0.45) / 1440;
+
+      // Metabolic thermal power (Watts): ~555 J per g sugar fermented
+      const watts = (dS_cons * cfg.vol * 555.0) / 86400.0;
+      const tCoreNow = cfg.temp + Math.min(11.0, watts / Math.max(2.5, hCoeff));
+
+      if (tCoreNow > peakTemp) peakTemp = tCoreNow;
+      if (watts > peakWatts) peakWatts = watts;
+      if (bpm > peakBpm) peakBpm = bpm;
+      if (X > maxBiomass) maxBiomass = X;
+
+      // Record point
+      series.push({
+        t: +t.toFixed(2),
+        S: Math.max(0, S),
+        D: Math.max(0, D),
+        SG: sg,
+        brix: brixApp,
+        abv: abv,
+        X: X, // g/L (~ X * 30 = 10^6 cells/mL)
+        cellsM: X * 32.0,
+        N: Math.max(0, N),
+        pH: pH,
+        acid: A,
+        tCore: tCoreNow,
+        watts: watts,
+        co2LDay: co2L_day,
+        co2CumL: ((co2CumG / 44.01) * R_gas * (tCoreNow + 273.15)) / pKPa,
+        bpm: bpm
+      });
+
+      // Integrate forward
+      const dX = (mu - kd) * X;
+      const dN = -Math.min(N / dt, Y_NX * Math.max(0, mu * X));
+      const dAcid = (strain.acidProd / Math.max(60, totalSolids0 + cfg.starch)) * dS_cons;
+
+      X = Math.max(0.01, X + dX * dt);
+      S = Math.max(0, S + (1.11 * rSac - dS_cons) * dt);
+      D = Math.max(0, D - rSac * dt);
+      E_gL = Math.max(0, E_gL + dE * dt);
+      N = Math.max(0, N + dN * dt);
+      A += dAcid * dt;
+      // Buffer-damped pH drop
+      const bufferCap = cfg.ph > 4.6 ? 0.24 : 0.14;
+      pH = Math.max(2.75, cfg.ph - Math.min(1.45, Math.log1p(A * 1.35) * bufferCap * (strain.isLab ? 2.4 : 1.0)));
+      co2CumG += dCO2_batch_g_day * dt;
+      totalSugarConsumed += dS_cons * dt;
+    }
+
+    // Determine active fermentation end (when daily sugar consumption drops < 1.2 g/L/d after peak)
+    let activeEndDay = cfg.days;
+    const peakRateIdx = series.reduce((best, p, idx) => p.co2LDay > series[best].co2LDay ? idx : best, 0);
+    for (let i = Math.max(peakRateIdx + 2, 1); i < series.length; i++) {
+      if (series[i].co2LDay < Math.max(0.15, series[peakRateIdx].co2LDay * 0.04)) {
+        activeEndDay = series[i].t;
+        break;
+      }
+    }
+
+    return {
+      series,
+      summary: {
+        sg0,
+        totalSolids0,
+        nonFerm,
+        final: series[series.length - 1],
+        lagHours: lagDays * 24,
+        activeEndDay,
+        peakTemp,
+        peakWatts,
+        peakBpm,
+        maxBiomass,
+        totalSugarConsumed,
+        pKPa,
+        boilWater: waterBoilingC(pKPa),
+        boilEtOH: ethanolBoilingC(pKPa),
+        osmoFactor
+      }
+    };
+  }
+
+  function simulateAll(cfg) {
+    const strain = STRAINS[cfg.strain];
+    const nom = runTrajectory(cfg, strain, { mu: 1.0, emax: 1.0, lag: 1.0 });
+    const hi  = runTrajectory(cfg, strain, { mu: 1.12, emax: 1.05, lag: 0.80 });
+    const lo  = runTrajectory(cfg, strain, { mu: 0.88, emax: 0.94, lag: 1.25 });
+
+    // Mass balance & dosing
+    const sugarTotalG = nom.summary.totalSolids0 * cfg.vol;
+    const yanTarget = Math.min(340, Math.max(150, nom.summary.totalSolids0 * 0.95 * strain.yanFactor + cfg.starch * 0.35));
+    const yanDeficit = Math.max(0, yanTarget - cfg.yan);
+    // DAP provides ~212 mg YAN per g/L (21.2% N) -> g DAP = (yanDeficit / 212) * vol
+    const dapGrams = (yanDeficit / 212.0) * cfg.vol;
+    // Fermaid-O equivalent (organic ~40 mg eq YAN/g effectively ~4x bioavailability -> ~160 mg/g eq)
+    const fermaidOGrams = (yanDeficit / 160.0) * cfg.vol;
+
+    // Molecular SO2 dosing (target 0.8 mg/L molecular SO2 for wine/fruit stability)
+    const so2FreeTarget = 0.8 * (1 + Math.pow(10, cfg.ph - 1.81));
+    // K2S2O5 yields ~57.6% SO2 by weight -> mg/L * vol / 576 = g
+    const kmbGrams = Math.min(cfg.vol * 0.45, (so2FreeTarget * cfg.vol) / 576.0);
+
+    // Priming sugar for bottle carbonation (2.3 vol CO2 target adjusted for temp & altitude)
+    const targetCarb = PRESETS[cfg.preset]?.carbVol || 2.2;
+    const residualCO2 = Math.max(0.35, (1.57 * Math.exp(-0.043 * cfg.temp)) * (nom.summary.pKPa / 101.325));
+    const neededCarb = Math.max(0, targetCarb - residualCO2);
+    // ~4.0 g sucrose per L per vol CO2
+    const primingSucroseG = targetCarb > 0.1 ? neededCarb * 4.0 * cfg.vol : 0;
+
+    // Probabilistic Risk Audit (0–100%)
+    const f = nom.summary.final;
+    const tOptDiff = nom.summary.peakTemp - strain.tOpt;
+    const tUnder = strain.tMin + 2 - cfg.temp;
+
+    // 1. Stuck fermentation risk
+    let rStuck = 5;
+    if (yanDeficit > 40) rStuck += Math.min(42, (yanDeficit - 40) * 0.24);
+    if (cfg.brix > 25) rStuck += (cfg.brix - 25) * 4.2;
+    if (f.S > 12 && (f.abv / strain.eMax) > 0.88) rStuck += 25;
+    if (tUnder > 0) rStuck += tUnder * 9.5;
+    if (nom.summary.peakTemp > strain.tMax - 1.5) rStuck += 35;
+    if (cfg.pitch < 0.20) rStuck += (0.20 - cfg.pitch) * 110;
+    rStuck = Math.max(3, Math.min(98, Math.round(rStuck)));
+
+    // 2. Microbial contamination risk
+    let rContam = 8;
+    if (cfg.ph > 4.2 && !strain.isLab) rContam += (cfg.ph - 4.2) * 28;
+    if (nom.summary.lagHours > 18) rContam += (nom.summary.lagHours - 18) * 1.4;
+    if (f.abv < 6.0) rContam += (6.0 - f.abv) * 4.5;
+    if (cfg.temp > 26 && !strain.isLab && cfg.strain !== 'kveik') rContam += (cfg.temp - 26) * 3.8;
+    rContam = Math.max(4, Math.min(96, Math.round(rContam)));
+
+    // 3. Fusel alcohols / thermal off-flavors
+    let rFusel = 7;
+    if (tOptDiff > 2.5) rFusel += Math.pow(tOptDiff - 2.5, 1.35) * 6.5 * strain.fuselBias;
+    if (cfg.yan > 360) rFusel += (cfg.yan - 360) * 0.2;
+    if (cfg.brix > 26) rFusel += (cfg.brix - 26) * 2.5;
+    rFusel = Math.max(4, Math.min(97, Math.round(rFusel)));
+
+    // 4. H2S / Sulfurous off-odor risk
+    let rH2S = 6;
+    if (cfg.yan < 130) rH2S += (130 - cfg.yan) * 0.65 * strain.yanFactor;
+    if (f.N < 15 && f.S > 20) rH2S += 18;
+    rH2S = Math.max(3, Math.min(95, Math.round(rH2S)));
+
+    // 5. Bottle overpressure / refermentation risk
+    let rBottle = 5;
+    if (f.S > 4.0) rBottle += Math.min(78, f.S * 2.1);
+    if (f.abv >= strain.eMax * 0.96) rBottle = Math.max(10, rBottle * 0.45);
+    rBottle = Math.max(4, Math.min(96, Math.round(rBottle)));
+
+    // Sensory Radar Metrics (0–100)
+    const sensory = {
+      'Dulzor': Math.min(100, Math.round((f.S + nom.summary.nonFerm * 0.35) * 1.45)),
+      'Potencia ABV': Math.min(100, Math.round((f.abv / 18.0) * 100)),
+      'Acidez': Math.min(100, Math.round(Math.max(5, (4.8 - f.pH) * 52))),
+      'Ésteres': Math.min(100, Math.round(35 * strain.esterBias + Math.max(0, tOptDiff) * 5.5 + (cfg.brix > 20 ? 12 : 0))),
+      'Cuerpo': Math.min(100, Math.round(strain.glycerol * 5.2 + nom.summary.nonFerm * 0.65 + f.S * 0.45)),
+      'Fusel (Def.)': rFusel
+    };
+
+    return {
+      cfg: { ...cfg },
+      strain,
+      nom, hi, lo,
+      mass: {
+        sugarTotalG,
+        honeyEqG: sugarTotalG / 0.80,
+        panelaEqG: sugarTotalG / 0.85,
+        yanTarget, yanDeficit,
+        dapGrams, fermaidOGrams,
+        so2FreeTarget, kmbGrams,
+        targetCarb, residualCO2, primingSucroseG
+      },
+      risks: [
+        {
+          name: 'Parada de Fermentación (Stuck)',
+          pct: rStuck,
+          tip: rStuck > 45
+            ? `Alto riesgo: corrija déficit de YAN (+${fmt(dapGrams, 1)} g DAP) o ajuste temperatura hacia ${fmt(strain.tOpt, 1)} °C.`
+            : 'Cinética con margen seguro hasta la atenuación prevista.'
+        },
+        {
+          name: 'Contaminación Microbiana',
+          pct: rContam,
+          tip: rContam > 45
+            ? `pH inicial alto (${fmt(cfg.ph, 2)}) o latencia larga (${fmt(nom.summary.lagHours, 1)} h). Acidifique a pH ≤ 3.8 o aumente inóculo.`
+            : 'Entorno ácido y arranque rápido protegen el mosto.'
+        },
+        {
+          name: 'Alcoholes Superiores (Fusel / Calor)',
+          pct: rFusel,
+          tip: rFusel > 45
+            ? `El núcleo alcanza ${fmt(nom.summary.peakTemp, 1)} °C (óptimo cepa: ${fmt(strain.tOpt, 1)} °C). Aplique control térmico activo.`
+            : 'Perfil térmico limpio; baja formación de alcoholes superiores.'
+        },
+        {
+          name: 'Estrés Sulfuroso (H₂S)',
+          pct: rH2S,
+          tip: rH2S > 45
+            ? `YAN inicial (${fmt(cfg.yan, 0)} mg/L) insuficiente para la demanda de la cepa. Nutrición escalonada obligatoria.`
+            : 'Disponibilidad de nitrógeno adecuada durante la fase exponencial.'
+        },
+        {
+          name: 'Refermentación / Sobrepresión en Botella',
+          pct: rBottle,
+          tip: rBottle > 45
+            ? `Quedan ${fmt(f.S, 1)} g/L de azúcar fermentable. Estabilice con sorbato + metabisulfito (${fmt(kmbGrams, 2)} g) o pasteurice antes de embotellar.`
+            : 'Azúcar residual fermentable mínimo; embotellado seguro.'
+        }
+      ],
+      sensory
+    };
+  }
+
+  /* ==================== PURPOSE ALIGNMENT VERDICT ==================== */
+  function evaluatePurpose(res) {
+    const f = res.nom.summary.final;
+    const p = res.cfg.purpose;
+    let level = 'ok', badge = 'OBJETIVO CUMPLIDO', title = '', msg = '';
+
+    if (p === 'dry') {
+      if (f.S <= 4.0 && f.SG <= 1.006) {
+        title = 'Perfil Seco alcanzado con alta eficiencia';
+        msg = `Atenuación limpia hasta FG ${fmt(f.SG, 3)} (${fmt(f.S, 1)} g/L fermentables residuales) y ${fmt(f.abv, 2)}% ABV.`;
+      } else {
+        level = f.S > 15 ? 'danger' : 'warn';
+        badge = level === 'danger' ? 'DESVIACIÓN ALTA' : 'AJUSTE SUGERIDO';
+        title = 'Queda azúcar residual por encima del rango seco';
+        msg = `Restan ${fmt(f.S, 1)} g/L de azúcares fermentables (FG ${fmt(f.SG, 3)}). Reduzca °Brix inicial, amplíe días o use una cepa de mayor tolerancia (ej. EC-1118).`;
+      }
+    } else if (p === 'semidry') {
+      if (f.S >= 8 && f.S <= 30) {
+        title = 'Balance Semi-Seco dentro de especificación';
+        msg = `Finaliza con ${fmt(f.S, 1)} g/L residuales y ${fmt(f.abv, 2)}% ABV. Estabilice en frío o con SO₂ para conservar el dulzor.`;
+      } else if (f.S < 8) {
+        level = 'warn'; badge = 'FERMENTA A SECO';
+        title = 'El lote terminará seco; requerirá endulzado posterior (backsweetening)';
+        msg = `El azúcar fermentable cae a ${fmt(f.S, 1)} g/L. Para lograr perfil semi-seco, estabilice al finalizar y agregue ${fmt(16 * res.cfg.vol, 0)} g de azúcar/miel.`;
+      } else {
+        level = 'warn'; badge = 'MUY DULCE';
+        title = 'Exceso de azúcar residual para estilo semi-seco';
+        msg = `Quedan ${fmt(f.S, 1)} g/L residuales. Reduzca °Brix inicial o complemente YAN (+${fmt(res.mass.dapGrams, 1)} g DAP).`;
+      }
+    } else if (p === 'sweet') {
+      if (f.S >= 30 && f.abv >= 10.5) {
+        title = 'Perfil Dulce / Postre logrado por límite etanólico';
+        msg = `La cepa detiene actividad cerca de ${fmt(f.abv, 2)}% ABV reteniendo ${fmt(f.S, 1)} g/L de dulzor natural.`;
+      } else {
+        level = 'warn'; badge = 'AJUSTAR MOSTO';
+        title = 'Aún no alcanza retención natural de dulzor';
+        msg = `Solo retiene ${fmt(f.S, 1)} g/L. Suba °Brix inicial sobre 27° o elija una cepa con menor tolerancia etanólica (D47 / US-05).`;
+      }
+    } else if (p === 'distill') {
+      if (f.abv >= 12.0 && f.S <= 8.0 && res.risks[2].pct < 55) {
+        title = 'Mosto base optimizado para destilación';
+        msg = `Alto rendimiento (${fmt(f.abv, 2)}% ABV, ≈ ${fmt(res.cfg.vol * f.abv / 100, 2)} L de etanol puro recuperable) con bajo fusel.`;
+      } else {
+        level = f.abv < 9 ? 'danger' : 'warn';
+        badge = 'OPTIMIZABLE';
+        title = 'Rendimiento etanólico o limpieza mejorable para destilación';
+        msg = `ABV proyectado: ${fmt(f.abv, 2)}%, residual: ${fmt(f.S, 1)} g/L. Apunte a 24–27 °Brix, cepa EC-1118/K7 y control térmico.`;
+      }
+    } else if (p === 'probiotic') {
+      if (f.pH <= 4.15 && f.abv <= 7.5) {
+        title = 'Perfil Ácido / Refrescante equilibrado';
+        msg = `Acidificación activa hasta pH ${fmt(f.pH, 2)} (+${fmt(f.acid, 2)} g/L ácido orgánico) con graduación moderada (${fmt(f.abv, 2)}% ABV).`;
+      } else {
+        level = 'warn'; badge = 'REVISAR PERFIL';
+        title = 'Desbalance entre acidez y grado alcohólico';
+        msg = `pH final ${fmt(f.pH, 2)} y ${fmt(f.abv, 2)}% ABV. Para bebida refrescante/probiótica use el Consorcio Andino LAB, 10–14 °Brix y coseche antes del día 8.`;
+      }
+    }
+    return { level, badge, title, msg };
+  }
+
+  /* ==================== UI POPULATION & SYNC ==================== */
+  function populateStrains() {
+    const sel = $('#strainSelect');
+    sel.innerHTML = '';
+    Object.entries(STRAINS).forEach(([k, s]) => {
+      const opt = document.createElement('option');
+      opt.value = k;
+      opt.textContent = s.name;
+      sel.appendChild(opt);
+    });
+  }
+
+  function updateStrainSpecs() {
+    const s = STRAINS[state.strain];
+    $('#strainTag').textContent = s.short;
+    $('#strainSpecs').innerHTML = `
+      <div>T° ópt<b>${fmt(s.tOpt, 1)} °C</b></div>
+      <div>Toler.<b>${fmt(s.eMax, 1)}%</b></div>
+      <div>Dem. YAN<b>${s.yanNeed}</b></div>
+    `;
+    const showStarch = state.preset === 'sake' || state.preset === 'chicha' || state.starch > 0 || s.hasKoji;
+    $('#rowStarch').style.display = showStarch ? 'block' : 'none';
+  }
+
+  const controlMap = [
+    ['inPitch', 'numPitch', 'pitch'],
+    ['inVol', 'numVol', 'vol'],
+    ['inBrix', 'numBrix', 'brix'],
+    ['inFermFrac', 'numFermFrac', 'fermFrac'],
+    ['inStarch', 'numStarch', 'starch'],
+    ['inTemp', 'numTemp', 'temp'],
+    ['inPh', 'numPh', 'ph'],
+    ['inYan', 'numYan', 'yan'],
+    ['inAlt', 'numAlt', 'alt'],
+    ['inDays', 'numDays', 'days']
+  ];
+
+  function syncControlsFromState() {
+    $('#purposeSelect').value = state.purpose;
+    $('#strainSelect').value = state.strain;
+    controlMap.forEach(([rId, nId, key]) => {
+      const r = $('#' + rId), n = $('#' + nId);
+      r.value = state[key];
+      n.value = state[key];
+    });
+    $$('#presetBar .pill-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === state.preset));
+    updateStrainSpecs();
+  }
+
+  function applyPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    Object.assign(state, {
+      preset: key,
+      purpose: p.purpose,
+      strain: p.strain,
+      vol: p.vol,
+      brix: p.brix,
+      fermFrac: p.fermFrac,
+      starch: p.starch,
+      temp: p.temp,
+      ph: p.ph,
+      yan: p.yan,
+      pitch: p.pitch,
+      alt: p.alt,
+      days: p.days
+    });
+    syncControlsFromState();
+    recompute();
+  }
+
+  /* ==================== RENDER DASHBOARD ==================== */
+  function renderDelta(elId, curr, base, unit, invertGood = false) {
+    const el = $('#' + elId);
+    if (!baselineA) { el.innerHTML = ''; return; }
+    const diff = curr - base;
+    if (Math.abs(diff) < 0.005) { el.innerHTML = '<span class="delta neu">= A</span>'; return; }
+    const sign = diff > 0 ? '+' : '';
+    const isGood = invertGood ? diff < 0 : diff > 0;
+    el.innerHTML = `<span class="delta ${isGood ? 'pos' : 'neg'}">${sign}${fmt(diff, unit === '' ? 3 : 2)}${unit}</span>`;
+  }
+
+  function renderResults() {
+    const res = lastResult;
+    const s = res.nom.summary;
+    const f = s.final;
+    const fHi = res.hi.summary.final;
+    const fLo = res.lo.summary.final;
+
+    // Live helper tags
+    $('#sgLiveTag').textContent = `SG ${fmt(s.sg0, 3)}`;
+    $('#bpTag').textContent = `${fmt(s.pKPa, 1)} kPa`;
+
+    // Purpose Verdict
+    const v = evaluatePurpose(res);
+    const vBar = $('#verdictBar');
+    vBar.className = `verdict-bar ${v.level}`;
+    $('#verdictTitle').textContent = v.title;
+    $('#verdictMsg').textContent = v.msg;
+    $('#verdictBadge').textContent = v.badge;
+
+    // KPIs
+    $('#kpiAbv').textContent = `${fmt(f.abv, 2)}%`;
+    $('#kpiAbvCI').textContent = `IC 95%: ${fmt(fLo.abv, 1)}–${fmt(fHi.abv, 1)}%`;
+    $('#kpiFg').textContent = fmt(f.SG, 3);
+    $('#kpiResSugar').textContent = `${fmt(f.S, 1)} g/L ferm.`;
+    $('#kpiTime').textContent = `${fmt(s.activeEndDay, 1)} d`;
+    $('#kpiLag').textContent = `Latencia: ${fmt(s.lagHours, 1)} h`;
+    $('#kpiPh').textContent = fmt(f.pH, 2);
+    $('#kpiAcid').textContent = `+${fmt(f.acid, 2)} g/L ác.`;
+    $('#kpiPeakT').textContent = `${fmt(s.peakTemp, 1)} °C`;
+    $('#kpiPeakW').textContent = `${fmt(s.peakWatts, 1)} W máx`;
+    $('#kpiCo2').textContent = `${fmt(f.co2CumL, 0)} L`;
+    $('#kpiPeakBpm').textContent = `Pico: ${fmt(s.peakBpm, 0)} burb/min`;
+
+    // Thermal KPI severity color
+    const tCard = $('#kpiTempCard');
+    tCard.className = 'kpi ' + (s.peakTemp > res.strain.tOpt + 4 ? 'danger' : s.peakTemp > res.strain.tOpt + 2 ? 'warn' : 'ok');
+
+    // A/B Deltas
+    if (baselineA) {
+      const bf = baselineA.nom.summary.final;
+      renderDelta('deltaAbv', f.abv, bf.abv, '%');
+      renderDelta('deltaFg', f.SG, bf.SG, '', true);
+      renderDelta('deltaTime', s.activeEndDay, baselineA.nom.summary.activeEndDay, 'd', true);
+    } else {
+      ['deltaAbv', 'deltaFg', 'deltaTime'].forEach(id => $('#' + id).innerHTML = '');
+    }
+
+    // Mass Balance Table
+    const m = res.mass;
+    const rows = [
+      ['Azúcar total en mosto (sólidos)', `${fmt(m.sugarTotalG, 0)} g (${fmt(s.totalSolids0, 1)} g/L)`],
+      ['Equivalente Miel (80%) / Panela (85%)', `${fmt(m.honeyEqG, 0)} g / ${fmt(m.panelaEqG, 0)} g`],
+      ['Inóculo seco requerido', `${fmt(res.cfg.pitch * res.cfg.vol, 2)} g (${fmt(res.cfg.pitch, 2)} g/L)`],
+      ['YAN objetivo / Déficit nutricional', `${fmt(m.yanTarget, 0)} mg/L · Déficit ${fmt(m.yanDeficit, 0)} mg/L`],
+      ['Suplementación DAP / Fermaid-O', m.yanDeficit > 5 ? `${fmt(m.dapGrams, 2)} g DAP · ó ${fmt(m.fermaidOGrams, 2)} g org.` : '0.00 g (YAN suficiente)'],
+      ['Metabisulfito K₂S₂O₅ (0.8 mg/L SO₂ mol.)', `${fmt(m.kmbGrams, 2)} g (${fmt(m.so2FreeTarget, 0)} mg/L libre)`],
+      ['Cebado botella (Priming sacarosa)', m.primingSucroseG > 0.5 ? `${fmt(m.primingSucroseG, 1)} g (${fmt(m.targetCarb, 1)} vol CO₂)` : 'No aplica (bebida tranquila)'],
+      ['Etanol absoluto producido (100%)', `${fmt(res.cfg.vol * f.abv / 100, 2)} L (${fmt(f.abv * 7.89 * res.cfg.vol, 0)} g)`]
+    ];
+    $('#massBody').innerHTML = rows.map(([k, val]) => `<tr><td>${k}</td><td class="val">${val}</td></tr>`).join('');
+
+    $('#altitudeNote').innerHTML =
+      `<strong>Termodinámica a ${fmt(res.cfg.alt, 0)} m s.n.m.:</strong> Presión barométrica <code>${fmt(s.pKPa, 2)} kPa</code> (${fmt(s.pKPa / 101.325, 3)} atm). ` +
+      `Ebullición agua: <code>${fmt(s.boilWater, 1)} °C</code> · Ebullición etanol puro: <code>${fmt(s.boilEtOH, 1)} °C</code>. ` +
+      `La menor presión reduce la retención de CO₂ disuelto (${fmt(m.residualCO2, 2)} vol) e incrementa el volumen real de gas liberado.`;
+
+    // Risk Audit
+    const maxRisk = Math.max(...res.risks.map(r => r.pct));
+    const overallEl = $('#overallRiskTag');
+    overallEl.textContent = maxRisk >= 60 ? 'RIESGO ALTO' : maxRisk >= 35 ? 'RIESGO MODERADO' : 'RIESGO BAJO';
+    overallEl.style.color = maxRisk >= 60 ? 'var(--danger)' : maxRisk >= 35 ? 'var(--warn)' : 'var(--ok)';
+
+    $('#riskList').innerHTML = res.risks.map(r => {
+      const col = r.pct >= 60 ? 'var(--danger)' : r.pct >= 35 ? 'var(--warn)' : 'var(--ok)';
+      return `
+        <div class="risk-item">
+          <div class="risk-top">
+            <span class="risk-name">${r.name}</span>
+            <span class="risk-pct" style="color:${col}">${r.pct}%</span>
+          </div>
+          <div class="risk-track"><div class="risk-fill" style="width:${r.pct}%;background:${col}"></div></div>
+          <div class="risk-desc">${r.tip}</div>
+        </div>
+      `;
+    }).join('');
+
+    // Dynamic Intervention Schedule
+    const nutDay1 = Math.max(0.5, +(s.lagHours / 24 + 0.5).toFixed(1));
+    const oneThirdDay = (res.nom.series.find(pt => pt.S <= (s.totalSolids0 * (res.cfg.fermFrac / 100) * 0.66)) || { t: 3.0 }).t;
+    const rackDay = Math.min(res.cfg.days, +(s.activeEndDay + 2).toFixed(1));
+    const sched = [
+      {
+        day: 'Día 0.0 · Inoculación',
+        title: 'Ajuste de Mosto y Rehidratación',
+        desc: `Prepare ${fmt(res.cfg.vol, 1)} L a SG ${fmt(s.sg0, 3)} (${fmt(res.cfg.brix, 1)} °Brix), pH ${fmt(res.cfg.ph, 2)}. Inocule ${fmt(res.cfg.pitch * res.cfg.vol, 2)} g de ${res.strain.short} y oxigene vigorosamente.`
+      },
+      {
+        day: `Día ${fmt(nutDay1, 1)} · Arranque`,
+        title: m.yanDeficit > 5 ? '1.ª Dosis Nutricional + Desgasificado' : 'Verificación de Latencia',
+        desc: m.yanDeficit > 5
+          ? `Fin de latencia (~${fmt(s.lagHours, 0)} h). Aplique 50% del nutriente (${fmt(m.dapGrams * 0.5, 2)} g DAP) y desgasifique suavemente.`
+          : `Confirme actividad en airlock tras ~${fmt(s.lagHours, 0)} h y vigile que la temperatura no exceda ${fmt(res.strain.tOpt + 2, 1)} °C.`
+      },
+      {
+        day: `Día ${fmt(oneThirdDay, 1)} · 1/3 Azúcar`,
+        title: m.yanDeficit > 5 ? '2.ª Dosis Nutricional (Cierre O₂)' : 'Control Térmico de Pico',
+        desc: m.yanDeficit > 5
+          ? `Agregue el 50% restante (${fmt(m.dapGrams * 0.5, 2)} g DAP). A partir de aquí evite introducir oxígeno al mosto.`
+          : `Pico metabólico (${fmt(s.peakWatts, 1)} W · ${fmt(s.peakTemp, 1)} °C). Mantenga sello hidráulico estable.`
+      },
+      {
+        day: `Día ${fmt(rackDay, 1)} · Trasiego`,
+        title: 'Clarificación y Estabilización',
+        desc: `Actividad primaria completa (~${fmt(f.abv, 2)}% ABV, FG ${fmt(f.SG, 3)}). Trasiegue fuera de lías${f.S > 4 ? ` y estabilice con ${fmt(m.kmbGrams, 2)} g K₂S₂O₅ + sorbato` : ' para maduración limpia'}.`
+      }
+    ];
+    $('#schedGrid').innerHTML = sched.map(st => `
+      <div class="sched-step">
+        <div class="day-tag">${st.day}</div>
+        <h4>${st.title}</h4>
+        <p>${st.desc}</p>
+      </div>
+    `).join('');
+
+    // Sync scrubber max
+    const scrub = $('#timeScrub');
+    const maxIdx = res.nom.series.length - 1;
+    scrub.max = maxIdx;
+    if (state.scrubIdx > maxIdx) state.scrubIdx = maxIdx;
+    scrub.value = state.scrubIdx;
+    updateReactorReadout();
+    drawMainChart();
+  }
+
+  /* ==================== HIGH-DPI MAIN CHART RENDERER ==================== */
+  function setupCanvas(canvas) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(10, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(10, Math.floor(rect.height * dpr));
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: rect.width, h: rect.height };
+  }
+
+  function drawMainChart() {
+    if (!lastResult) return;
+    const canvas = $('#mainChart');
+    const { ctx, w, h } = setupCanvas(canvas);
+    ctx.clearRect(0, 0, w, h);
+
+    if (state.activeTab === 'sensory') {
+      drawRadarChart(ctx, w, h);
+      return;
+    }
+
+    const res = lastResult;
+    const nom = res.nom.series;
+    const hi = res.hi.series;
+    const lo = res.lo.series;
+    const n = nom.length;
+    const pad = { l: 54, r: 54, t: 24, b: 36 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+
+    const xOf = i => pad.l + (i / (n - 1)) * pw;
+
+    // Phase shading
+    const lagEndIdx = Math.min(n - 1, Math.round((res.nom.summary.lagHours / 24) / 0.1));
+    const actEndIdx = Math.min(n - 1, Math.round(res.nom.summary.activeEndDay / 0.1));
+    ctx.fillStyle = 'rgba(210,153,34,0.06)';
+    ctx.fillRect(pad.l, pad.t, xOf(lagEndIdx) - pad.l, ph);
+    ctx.fillStyle = 'rgba(56,189,248,0.045)';
+    ctx.fillRect(xOf(lagEndIdx), pad.t, Math.max(0, xOf(actEndIdx) - xOf(lagEndIdx)), ph);
+
+    // Phase top labels
+    ctx.font = '600 10px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = 'rgba(139,148,158,0.85)';
+    ctx.textAlign = 'left';
+    if (xOf(lagEndIdx) - pad.l > 28) ctx.fillText('LAT', pad.l + 4, pad.t + 12);
+    if (xOf(actEndIdx) - xOf(lagEndIdx) > 70) ctx.fillText('FASE ACTIVA', xOf(lagEndIdx) + 6, pad.t + 12);
+    if (pad.l + pw - xOf(actEndIdx) > 75) ctx.fillText('MADURACIÓN', xOf(actEndIdx) + 6, pad.t + 12);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(48,54,61,0.75)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 4; g++) {
+      const y = pad.t + (g / 4) * ph;
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    }
+
+    // X ticks
+    ctx.fillStyle = '#8b949e';
+    ctx.textAlign = 'center';
+    const xTicks = 6;
+    for (let k = 0; k <= xTicks; k++) {
+      const idx = Math.round((k / xTicks) * (n - 1));
+      const x = xOf(idx);
+      ctx.fillText(`D${fmt(nom[idx].t, 0)}`, x, h - 12);
+    }
+
+    let legendHtml = '';
+
+    if (state.activeTab === 'kinetics') {
+      const sgMax = Math.max(1.040, Math.ceil(res.nom.summary.sg0 * 100) / 100 + 0.005);
+      const sgMin = 0.985;
+      const abvMax = Math.max(10, Math.ceil(Math.max(res.hi.summary.final.abv, res.strain.eMax * 0.85) / 2) * 2 + 2);
+
+      const ySG = v => pad.t + (1 - (v - sgMin) / (sgMax - sgMin)) * ph;
+      const yABV = v => pad.t + (1 - v / abvMax) * ph;
+
+      // Y axes labels
+      ctx.font = '11px ui-monospace, Menlo, monospace';
+      for (let g = 0; g <= 4; g++) {
+        const y = pad.t + (g / 4) * ph;
+        const vSG = sgMax - (g / 4) * (sgMax - sgMin);
+        const vABV = abvMax - (g / 4) * abvMax;
+        ctx.fillStyle = '#38bdf8'; ctx.textAlign = 'right'; ctx.fillText(fmt(vSG, 3), pad.l - 7, y + 4);
+        ctx.fillStyle = '#3fb950'; ctx.textAlign = 'left'; ctx.fillText(fmt(vABV, 1) + '%', pad.l + pw + 7, y + 4);
+      }
+
+      // IC 95% Band for ABV
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) { const x = xOf(i), y = yABV(hi[i].abv); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(xOf(i), yABV(lo[i].abv));
+      ctx.closePath(); ctx.fillStyle = 'rgba(63,185,80,0.14)'; ctx.fill();
+
+      // IC 95% Band for SG
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) { const x = xOf(i), y = ySG(lo[i].SG); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(xOf(i), ySG(hi[i].SG));
+      ctx.closePath(); ctx.fillStyle = 'rgba(56,189,248,0.12)'; ctx.fill();
+
+      // Baseline A overlay
+      if (baselineA) {
+        const bSer = baselineA.nom.series;
+        ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(56,189,248,0.55)';
+        ctx.beginPath();
+        bSer.forEach((p, idx) => {
+          const x = pad.l + Math.min(1, p.t / res.cfg.days) * pw;
+          idx === 0 ? ctx.moveTo(x, ySG(p.SG)) : ctx.lineTo(x, ySG(p.SG));
+        });
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(63,185,80,0.55)';
+        ctx.beginPath();
+        bSer.forEach((p, idx) => {
+          const x = pad.l + Math.min(1, p.t / res.cfg.days) * pw;
+          idx === 0 ? ctx.moveTo(x, yABV(p.abv)) : ctx.lineTo(x, yABV(p.abv));
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Main SG Curve
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), ySG(p.SG)) : ctx.lineTo(xOf(i), ySG(p.SG)));
+      ctx.stroke();
+
+      // Main ABV Curve
+      ctx.strokeStyle = '#3fb950'; ctx.lineWidth = 2.4; ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), yABV(p.abv)) : ctx.lineTo(xOf(i), yABV(p.abv)));
+      ctx.stroke();
+
+      // Scrub marker dot
+      const si = Math.min(n - 1, state.scrubIdx);
+      drawMarker(ctx, xOf(si), ySG(nom[si].SG), '#38bdf8');
+      drawMarker(ctx, xOf(si), yABV(nom[si].abv), '#3fb950');
+
+      legendHtml = `
+        <span class="leg-item"><i class="leg-swatch" style="background:#38bdf8"></i>Gravedad Específica (SG)</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#3fb950"></i>Alcohol (% ABV)</span>
+        <span class="leg-item"><i class="leg-swatch band" style="background:#3fb950"></i>Banda IC 95%</span>
+        ${baselineA ? '<span class="leg-item"><i class="leg-swatch dashed"></i>Escenario A (Línea base)</span>' : ''}
+      `;
+    } else if (state.activeTab === 'biomass') {
+      const cellsMax = Math.max(40, Math.ceil(res.nom.summary.maxBiomass * 32 / 20) * 20 + 20);
+      const yanMax = Math.max(200, Math.ceil(res.cfg.yan / 50) * 50 + 25);
+      const yCells = v => pad.t + (1 - v / cellsMax) * ph;
+      const yYan = v => pad.t + (1 - v / yanMax) * ph;
+      const yPh = v => pad.t + (1 - (v - 2.5) / 4.0) * ph;
+
+      ctx.font = '11px ui-monospace, Menlo, monospace';
+      for (let g = 0; g <= 4; g++) {
+        const y = pad.t + (g / 4) * ph;
+        ctx.fillStyle = '#a78bfa'; ctx.textAlign = 'right'; ctx.fillText(fmt(cellsMax * (1 - g / 4), 0) + 'M', pad.l - 7, y + 4);
+        ctx.fillStyle = '#d29922'; ctx.textAlign = 'left'; ctx.fillText(fmt(yanMax * (1 - g / 4), 0) + 'mg', pad.l + pw + 7, y + 4);
+      }
+
+      // Biomass
+      ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2.3; ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), yCells(p.cellsM)) : ctx.lineTo(xOf(i), yCells(p.cellsM)));
+      ctx.stroke();
+
+      // YAN
+      ctx.strokeStyle = '#d29922'; ctx.lineWidth = 2.2; ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), yYan(p.N)) : ctx.lineTo(xOf(i), yYan(p.N)));
+      ctx.stroke();
+
+      // pH (normalized 2.5–6.5)
+      ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2.0; ctx.setLineDash([4, 3]); ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), yPh(p.pH)) : ctx.lineTo(xOf(i), yPh(p.pH)));
+      ctx.stroke(); ctx.setLineDash([]);
+
+      const si = Math.min(n - 1, state.scrubIdx);
+      drawMarker(ctx, xOf(si), yCells(nom[si].cellsM), '#a78bfa');
+      drawMarker(ctx, xOf(si), yYan(nom[si].N), '#d29922');
+
+      legendHtml = `
+        <span class="leg-item"><i class="leg-swatch" style="background:#a78bfa"></i>Biomasa Viable (10⁶ cel/mL)</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#d29922"></i>YAN Restante (mg N/L)</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#f472b6"></i>Evolución pH (escala 2.5–6.5)</span>
+      `;
+    } else if (state.activeTab === 'thermo') {
+      const tMax = Math.max(res.nom.summary.peakTemp + 2, res.cfg.temp + 6);
+      const tMin = Math.max(4, res.cfg.temp - 3);
+      const co2Max = Math.max(5, Math.ceil(Math.max(...nom.map(p => p.co2LDay)) * 1.15));
+
+      const yT = v => pad.t + (1 - (v - tMin) / (tMax - tMin)) * ph;
+      const yC = v => pad.t + (1 - v / co2Max) * ph;
+
+      ctx.font = '11px ui-monospace, Menlo, monospace';
+      for (let g = 0; g <= 4; g++) {
+        const y = pad.t + (g / 4) * ph;
+        ctx.fillStyle = '#f85149'; ctx.textAlign = 'right'; ctx.fillText(fmt(tMax - (g / 4) * (tMax - tMin), 1) + '°', pad.l - 7, y + 4);
+        ctx.fillStyle = '#38bdf8'; ctx.textAlign = 'left'; ctx.fillText(fmt(co2Max * (1 - g / 4), 1) + 'L', pad.l + pw + 7, y + 4);
+      }
+
+      // Ambient reference line
+      ctx.strokeStyle = 'rgba(139,148,158,0.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(pad.l, yT(res.cfg.temp)); ctx.lineTo(pad.l + pw, yT(res.cfg.temp)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // CO2 area
+      ctx.beginPath();
+      ctx.moveTo(xOf(0), pad.t + ph);
+      nom.forEach((p, i) => ctx.lineTo(xOf(i), yC(p.co2LDay)));
+      ctx.lineTo(xOf(n - 1), pad.t + ph); ctx.closePath();
+      ctx.fillStyle = 'rgba(56,189,248,0.14)'; ctx.fill();
+
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2; ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), yC(p.co2LDay)) : ctx.lineTo(xOf(i), yC(p.co2LDay)));
+      ctx.stroke();
+
+      // Core Temp
+      ctx.strokeStyle = '#f85149'; ctx.lineWidth = 2.4; ctx.beginPath();
+      nom.forEach((p, i) => i === 0 ? ctx.moveTo(xOf(i), yT(p.tCore)) : ctx.lineTo(xOf(i), yT(p.tCore)));
+      ctx.stroke();
+
+      const si = Math.min(n - 1, state.scrubIdx);
+      drawMarker(ctx, xOf(si), yT(nom[si].tCore), '#f85149');
+      drawMarker(ctx, xOf(si), yC(nom[si].co2LDay), '#38bdf8');
+
+      legendHtml = `
+        <span class="leg-item"><i class="leg-swatch" style="background:#f85149"></i>Temperatura Núcleo (°C)</span>
+        <span class="leg-item"><i class="leg-swatch" style="background:#38bdf8"></i>Flujo CO₂ (L/día a ${fmt(res.cfg.alt, 0)} m)</span>
+        <span class="leg-item"><i class="leg-swatch dashed"></i>T° Ambiente (${fmt(res.cfg.temp, 1)} °C)</span>
+      `;
+    }
+
+    // Hover crosshair
+    if (hoverIdx >= 0 && hoverIdx < n) {
+      const hx = xOf(hoverIdx);
+      ctx.strokeStyle = 'rgba(230,237,243,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+    }
+
+    $('#chartLegend').innerHTML = legendHtml;
+  }
+
+  function drawMarker(ctx, x, y, color) {
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#0d1117'; ctx.stroke();
+  }
+
+  function drawRadarChart(ctx, w, h) {
+    const entries = Object.entries(lastResult.sensory);
+    const baseEntries = baselineA ? Object.entries(baselineA.sensory) : null;
+    const cx = w / 2, cy = h / 2 + 4;
+    const R = Math.min(w, h) * 0.36;
+    const N = entries.length;
+
+    // Rings
+    for (let r = 1; r <= 4; r++) {
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) {
+        const ang = (Math.PI * 2 * i) / N - Math.PI / 2;
+        const x = cx + Math.cos(ang) * (R * r / 4);
+        const y = cy + Math.sin(ang) * (R * r / 4);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(48,54,61,0.85)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    // Spokes & labels
+    ctx.font = '600 11px ui-monospace, Menlo, monospace';
+    entries.forEach(([label, val], i) => {
+      const ang = (Math.PI * 2 * i) / N - Math.PI / 2;
+      const x = cx + Math.cos(ang) * R;
+      const y = cy + Math.sin(ang) * R;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y);
+      ctx.strokeStyle = 'rgba(48,54,61,0.7)'; ctx.stroke();
+
+      const lx = cx + Math.cos(ang) * (R + 22);
+      const ly = cy + Math.sin(ang) * (R + 18);
+      ctx.fillStyle = '#e6edf3';
+      ctx.textAlign = Math.cos(ang) > 0.2 ? 'left' : Math.cos(ang) < -0.2 ? 'right' : 'center';
+      ctx.fillText(`${label} (${val})`, lx, ly + 4);
+    });
+
+    // Baseline polygon
+    if (baseEntries) {
+      ctx.beginPath();
+      baseEntries.forEach(([, val], i) => {
+        const ang = (Math.PI * 2 * i) / N - Math.PI / 2;
+        const rad = R * (val / 100);
+        const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(139,148,158,0.8)'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Active polygon
+    ctx.beginPath();
+    entries.forEach(([, val], i) => {
+      const ang = (Math.PI * 2 * i) / N - Math.PI / 2;
+      const rad = R * (val / 100);
+      const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+
+    entries.forEach(([, val], i) => {
+      const ang = (Math.PI * 2 * i) / N - Math.PI / 2;
+      const rad = R * (val / 100);
+      drawMarker(ctx, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, '#38bdf8');
+    });
+
+    $('#chartLegend').innerHTML = `
+      <span class="leg-item"><i class="leg-swatch" style="background:#38bdf8"></i>Proyección Organoléptica (0–100)</span>
+      ${baselineA ? '<span class="leg-item"><i class="leg-swatch dashed"></i>Escenario A</span>' : ''}
+    `;
+  }
+
+  /* ==================== LIVE ANIMATED BIOREACTOR ==================== */
+  const bubbles = Array.from({ length: 34 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    r: 1.5 + Math.random() * 2.5,
+    sp: 0.4 + Math.random() * 0.8
+  }));
+  let animPhase = 0;
+
+  function updateReactorReadout() {
+    if (!lastResult) return;
+    const ser = lastResult.nom.series;
+    const idx = Math.min(ser.length - 1, state.scrubIdx);
+    const p = ser[idx];
+    const s = lastResult.nom.summary;
+
+    $('#scrubLabel').textContent = `Día ${fmt(p.t, 1)} / ${fmt(state.days, 1)}`;
+    $('#rSg').textContent = `${fmt(p.SG, 3)} · ${fmt(p.brix, 1)}°`;
+    $('#rAbv').textContent = `${fmt(p.abv, 2)}%`;
+    $('#rTp').textContent = `${fmt(p.tCore, 1)}°C · ${fmt(p.pH, 2)}`;
+    $('#rBpm').textContent = `${fmt(p.bpm, 1)} /min`;
+
+    const phaseEl = $('#phaseBadge');
+    if (p.t < s.lagHours / 24) {
+      phaseEl.textContent = 'LATENCIA'; phaseEl.style.color = 'var(--warn)';
+    } else if (p.t <= s.activeEndDay) {
+      phaseEl.textContent = 'ACTIVA'; phaseEl.style.color = 'var(--ok)';
+    } else {
+      phaseEl.textContent = 'MADURACIÓN'; phaseEl.style.color = 'var(--accent)';
+    }
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, rArr) {
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, rArr); return; }
+    const [tl, tr, br, bl] = Array.isArray(rArr) ? rArr : [rArr, rArr, rArr, rArr];
+    ctx.moveTo(x + tl, y);
+    ctx.lineTo(x + w - tr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
+    ctx.lineTo(x + w, y + h - br);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+    ctx.lineTo(x + bl, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
+    ctx.lineTo(x, y + tl);
+    ctx.quadraticCurveTo(x, y, x + tl, y);
+    ctx.closePath();
+  }
+
+  function animateReactor() {
+    requestAnimationFrame(animateReactor);
+    if (!lastResult) return;
+    const canvas = $('#reactorCanvas');
+    const { ctx, w, h } = setupCanvas(canvas);
+    ctx.clearRect(0, 0, w, h);
+
+    const ser = lastResult.nom.series;
+    const idx = Math.min(ser.length - 1, state.scrubIdx);
+    const p = ser[idx];
+    const preset = PRESETS[state.preset] || PRESETS.fruit_wine;
+    const intensity = Math.min(1, p.bpm / Math.max(15, lastResult.nom.summary.peakBpm * 0.75 + 5));
+
+    animPhase += 0.04 + intensity * 0.08;
+
+    // Carboy geometry
+    const cx = w / 2;
+    const bw = Math.min(120, w * 0.56);
+    const bh = 135;
+    const bx = cx - bw / 2;
+    const by = h - bh - 16;
+
+    // Airlock S-tube on top
+    ctx.strokeStyle = 'rgba(139,148,158,0.75)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, by - 16);
+    ctx.lineTo(cx, by - 36);
+    ctx.quadraticCurveTo(cx + 16, by - 46, cx + 16, by - 32);
+    ctx.quadraticCurveTo(cx + 16, by - 22, cx + 26, by - 34);
+    ctx.stroke();
+
+    // Airlock bubble pulse
+    if (intensity > 0.03) {
+      const airY = by - 32 - ((animPhase * 4) % 10);
+      ctx.beginPath(); ctx.arc(cx + 16, airY, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56,189,248,0.9)'; ctx.fill();
+    }
+
+    // Stopper
+    ctx.fillStyle = '#30363d';
+    ctx.fillRect(cx - 12, by - 19, 24, 10);
+
+    // Carboy clip path
+    ctx.save();
+    ctx.beginPath();
+    drawRoundRect(ctx, bx, by, bw, bh, [26, 26, 12, 12]);
+    ctx.clip();
+
+    // Liquid body
+    const liqTop = by + 26;
+    const grad = ctx.createLinearGradient(0, liqTop, 0, by + bh);
+    grad.addColorStop(0, preset.liquidColor[0]);
+    grad.addColorStop(1, preset.liquidColor[1]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx, liqTop, bw, bh - 26);
+
+    // Krausen / foam layer proportional to fermentation activity
+    const foamH = Math.max(2, intensity * 16);
+    ctx.fillStyle = preset.foamColor;
+    ctx.beginPath();
+    ctx.moveTo(bx, liqTop + 3);
+    for (let x = 0; x <= bw; x += 8) {
+      const wave = Math.sin(x * 0.14 + animPhase) * (1.2 + intensity * 2.2);
+      ctx.lineTo(bx + x, liqTop - foamH + wave);
+    }
+    ctx.lineTo(bx + bw, liqTop + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lees / yeast sediment at bottom growing over time
+    const progress = idx / Math.max(1, ser.length - 1);
+    const leesH = 3 + progress * 12;
+    ctx.fillStyle = 'rgba(230, 220, 195, 0.35)';
+    ctx.fillRect(bx, by + bh - leesH, bw, leesH);
+
+    // Rising CO2 bubbles
+    const activeCount = Math.floor(intensity * bubbles.length);
+    ctx.fillStyle = 'rgba(255,255,255,0.48)';
+    for (let i = 0; i < activeCount; i++) {
+      const b = bubbles[i];
+      b.y -= (0.004 + intensity * 0.016) * b.sp;
+      if (b.y < 0) { b.y = 1; b.x = Math.random(); }
+      const px = bx + 8 + b.x * (bw - 16) + Math.sin(animPhase + i) * 2;
+      const py = liqTop + 4 + b.y * (bh - 32 - leesH);
+      ctx.beginPath(); ctx.arc(px, py, b.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Carboy Glass Outline & Specular Highlight
+    ctx.strokeStyle = 'rgba(230,237,243,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    drawRoundRect(ctx, bx, by, bw, bh, [26, 26, 12, 12]);
+    ctx.stroke();
+
+    // Glass neck
+    ctx.strokeRect(cx - 13, by - 10, 26, 10);
+
+    // Highlight streak
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx + 12, by + 28);
+    ctx.lineTo(bx + 12, by + bh - 16);
+    ctx.stroke();
+
+    // Volume label on tank
+    ctx.font = '700 10px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = 'rgba(230,237,243,0.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${fmt(state.vol, 1)} L`, cx, by + bh - 6);
+
+    // Playback advance
+    if (state.playing) {
+      if (Math.floor(animPhase * 10) % 2 === 0) {
+        state.scrubIdx++;
+        if (state.scrubIdx >= ser.length) state.scrubIdx = 0;
+        $('#timeScrub').value = state.scrubIdx;
+        updateReactorReadout();
+        drawMainChart();
+      }
+    }
+  }
+
+  /* ==================== INTERACTIVE EVENTS ==================== */
+  function recompute() {
+    lastResult = simulateAll(state);
+    renderResults();
+  }
+
+  // Bind sliders & number inputs bidirectionally
+  controlMap.forEach(([rId, nId, key]) => {
+    const r = $('#' + rId), n = $('#' + nId);
+    r.addEventListener('input', () => {
+      state[key] = parseFloat(r.value);
+      n.value = state[key];
+      recompute();
+    });
+    n.addEventListener('change', () => {
+      let v = parseFloat(n.value);
+      if (!Number.isFinite(v)) v = parseFloat(r.min);
+      v = Math.max(parseFloat(n.min), Math.min(parseFloat(n.max), v));
+      state[key] = v;
+      n.value = v;
+      r.value = Math.min(parseFloat(r.max), Math.max(parseFloat(r.min), v));
+      recompute();
+    });
+  });
+
+  $('#presetBar').addEventListener('click', e => {
+    const b = e.target.closest('.pill-btn');
+    if (b) applyPreset(b.dataset.preset);
+  });
+
+  $('#purposeSelect').addEventListener('change', e => {
+    state.purpose = e.target.value;
+    recompute();
+  });
+
+  $('#strainSelect').addEventListener('change', e => {
+    state.strain = e.target.value;
+    updateStrainSpecs();
+    recompute();
+  });
+
+  $('#btnReset').addEventListener('click', () => {
+    applyPreset(state.preset);
+    showToast('Parámetros restablecidos al preset calibrado');
+  });
+
+  $('#chartTabs').addEventListener('click', e => {
+    const b = e.target.closest('.tab-btn');
+    if (!b) return;
+    state.activeTab = b.dataset.tab;
+    $$('#chartTabs .tab-btn').forEach(x => x.classList.toggle('active', x === b));
+    $('#chartTip').style.display = 'none';
+    drawMainChart();
+  });
+
+  // Scrubber & Play
+  $('#timeScrub').addEventListener('input', e => {
+    state.scrubIdx = parseInt(e.target.value, 10) || 0;
+    updateReactorReadout();
+    drawMainChart();
+  });
+
+  $('#btnPlay').addEventListener('click', () => {
+    state.playing = !state.playing;
+    $('#btnPlay').textContent = state.playing ? '⏸ Pausar' : '▶ Reproducir';
+  });
+
+  // Chart Hover Crosshair & Tooltip
+  const mainCanvas = $('#mainChart');
+  const tip = $('#chartTip');
+  mainCanvas.addEventListener('mousemove', e => {
+    if (!lastResult || state.activeTab === 'sensory') { tip.style.display = 'none'; return; }
+    const rect = mainCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const padL = 54, padR = 54;
+    const pw = rect.width - padL - padR;
+    const frac = Math.max(0, Math.min(1, (x - padL) / pw));
+    const ser = lastResult.nom.series;
+    const idx = Math.round(frac * (ser.length - 1));
+    hoverIdx = idx;
+    const p = ser[idx];
+    const pHi = lastResult.hi.series[idx];
+    const pLo = lastResult.lo.series[idx];
+
+    let rows = '';
+    if (state.activeTab === 'kinetics') {
+      rows = `
+        <div class="tip-row"><span>SG / °Brix</span><b>${fmt(p.SG, 3)} / ${fmt(p.brix, 1)}°</b></div>
+        <div class="tip-row"><span>Alcohol</span><b style="color:#3fb950">${fmt(p.abv, 2)}%</b></div>
+        <div class="tip-row"><span>IC 95% ABV</span><span>${fmt(pLo.abv, 1)}–${fmt(pHi.abv, 1)}%</span></div>
+        <div class="tip-row"><span>Azúcar ferm.</span><span>${fmt(p.S, 1)} g/L</span></div>
+      `;
+    } else if (state.activeTab === 'biomass') {
+      rows = `
+        <div class="tip-row"><span>Biomasa</span><b style="color:#a78bfa">${fmt(p.cellsM, 1)} M/mL</b></div>
+        <div class="tip-row"><span>YAN libre</span><b style="color:#d29922">${fmt(p.N, 1)} mg/L</b></div>
+        <div class="tip-row"><span>pH mosto</span><b style="color:#f472b6">${fmt(p.pH, 2)}</b></div>
+        <div class="tip-row"><span>Ácido prod.</span><span>+${fmt(p.acid, 2)} g/L</span></div>
+      `;
+    } else if (state.activeTab === 'thermo') {
+      rows = `
+        <div class="tip-row"><span>T° Núcleo</span><b style="color:#f85149">${fmt(p.tCore, 2)} °C</b></div>
+        <div class="tip-row"><span>Potencia</span><span>${fmt(p.watts, 2)} W</span></div>
+        <div class="tip-row"><span>CO₂ Diario</span><b style="color:#38bdf8">${fmt(p.co2LDay, 2)} L/d</b></div>
+        <div class="tip-row"><span>Airlock</span><span>${fmt(p.bpm, 1)} burb/min</span></div>
+      `;
+    }
+    tip.innerHTML = `<h6>Día ${fmt(p.t, 1)} (${fmt(p.t * 24, 0)} h)</h6>${rows}`;
+    tip.style.display = 'block';
+    const left = (x + 195 > rect.width) ? Math.max(8, x - 190) : x + 14;
+    tip.style.left = left + 'px';
+    tip.style.top = '14px';
+    drawMainChart();
+  });
+
+  mainCanvas.addEventListener('mouseleave', () => {
+    hoverIdx = -1;
+    tip.style.display = 'none';
+    drawMainChart();
+  });
+
+  // A/B Scenario Comparison
+  $('#btnCompare').addEventListener('click', () => {
+    const btn = $('#btnCompare');
+    if (!baselineA) {
+      baselineA = JSON.parse(JSON.stringify(lastResult));
+      btn.textContent = '✕ Limpiar Escenario A';
+      btn.classList.add('btn-active');
+      showToast('Escenario A fijado. Modifica variables para ver el delta.');
+    } else {
+      baselineA = null;
+      btn.textContent = '📌 Fijar Escenario A';
+      btn.classList.remove('btn-active');
+      showToast('Comparación A/B desactivada');
+    }
+    renderResults();
+  });
+
+  // Export CSV (dot decimal separator for R / Python / BioEvo Stats)
+  $('#btnCSV').addEventListener('click', () => {
+    if (!lastResult) return;
+    const header = 'Day,SG,Brix_App,ABV_Pct,ABV_CI95_Low,ABV_CI95_High,Fermentable_Sugar_gL,Dextrin_gL,Biomass_gL,Cells_1e6_mL,YAN_mgL,pH,Acid_gL,Temp_Core_C,Thermal_Watts,CO2_L_day,CO2_Cum_L,Airlock_BPM';
+    const lines = lastResult.nom.series.map((p, i) => {
+      const lo = lastResult.lo.series[i], hi = lastResult.hi.series[i];
+      return [
+        p.t.toFixed(2), p.SG.toFixed(4), p.brix.toFixed(2), p.abv.toFixed(3),
+        lo.abv.toFixed(3), hi.abv.toFixed(3), p.S.toFixed(2), p.D.toFixed(2),
+        p.X.toFixed(4), p.cellsM.toFixed(2), p.N.toFixed(2), p.pH.toFixed(3),
+        p.acid.toFixed(3), p.tCore.toFixed(2), p.watts.toFixed(3),
+        p.co2LDay.toFixed(3), p.co2CumL.toFixed(2), p.bpm.toFixed(2)
+      ].join(',');
+    });
+    const blob = new Blob([header + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `BioEvo_FermentLab_${state.preset}_${fmt(state.vol, 0)}L.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('CSV cinético exportado (formato decimal con punto)');
+  });
+
+  // Copy Protocol Summary
+  $('#btnReport').addEventListener('click', async () => {
+    if (!lastResult) return;
+    const r = lastResult, s = r.nom.summary, f = s.final, m = r.mass;
+    const txt = [
+      `=== BIOEVO FERMENTLAB v1.0.0 | PROTOCOLO DE BIOPROCESO ===`,
+      `Matriz: ${PRESETS[r.cfg.preset].label} | Cepa: ${r.strain.name}`,
+      `Volumen: ${fmt(r.cfg.vol, 1)} L | Altitud: ${fmt(r.cfg.alt, 0)} m (${fmt(s.pKPa, 2)} kPa)`,
+      `Mosto inicial: ${fmt(r.cfg.brix, 1)} °Brix (SG ${fmt(s.sg0, 3)}) | pH ${fmt(r.cfg.ph, 2)} | YAN ${fmt(r.cfg.yan, 0)} mg/L | T° amb ${fmt(r.cfg.temp, 1)} °C`,
+      ``,
+      `--- PROYECCIÓN CINÉTICA (IC 95%) ---`,
+      `Alcohol final: ${fmt(f.abv, 2)}% ABV (IC 95%: ${fmt(r.lo.summary.final.abv, 1)}–${fmt(r.hi.summary.final.abv, 1)}%)`,
+      `Gravedad final (FG): ${fmt(f.SG, 3)} | Azúcar fermentable residual: ${fmt(f.S, 1)} g/L`,
+      `Fin de fase activa: Día ${fmt(s.activeEndDay, 1)} (Latencia: ${fmt(s.lagHours, 1)} h) | pH final: ${fmt(f.pH, 2)}`,
+      `Pico térmico interno: ${fmt(s.peakTemp, 1)} °C (${fmt(s.peakWatts, 1)} W) | CO2 total: ${fmt(f.co2CumL, 0)} L`,
+      ``,
+      `--- BALANCE DE MASA E INSUMOS ---`,
+      `Azúcar total: ${fmt(m.sugarTotalG, 0)} g | Inóculo seco: ${fmt(r.cfg.pitch * r.cfg.vol, 2)} g`,
+      `Nutrición YAN (déficit ${fmt(m.yanDeficit, 0)} mg/L): ${fmt(m.dapGrams, 2)} g DAP ó ${fmt(m.fermaidOGrams, 2)} g Fermaid-O`,
+      `Estabilización SO2 (0.8 mg/L mol.): ${fmt(m.kmbGrams, 2)} g K2S2O5`,
+      `Cebado botella: ${fmt(m.primingSucroseG, 1)} g sacarosa`,
+      ``,
+      `--- AUDITORÍA DE RIESGOS ---`,
+      ...r.risks.map(k => `- ${k.name}: ${k.pct}% (${k.tip})`)
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast('Protocolo técnico copiado al portapapeles');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      showToast('Protocolo técnico copiado');
+    }
+  });
+
+  // Math Modal
+  const mathModal = $('#mathModal');
+  $('#btnMath').addEventListener('click', () => {
+    mathModal.classList.add('open');
+    mathModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('locked');
+  });
+  mathModal.addEventListener('click', e => {
+    if (e.target === mathModal || e.target.closest('[data-close]')) {
+      mathModal.classList.remove('open');
+      mathModal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('locked');
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && mathModal.classList.contains('open')) {
+      mathModal.classList.remove('open');
+      mathModal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('locked');
+    }
+  });
+
+  window.addEventListener('resize', () => { drawMainChart(); });
+
+  /* ==================== INIT ==================== */
+  populateStrains();
+  applyPreset('fruit_wine');
+  requestAnimationFrame(animateReactor);
+})();
+</script>
+</body>
+</html>
