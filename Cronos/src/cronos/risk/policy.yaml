@@ -1,0 +1,104 @@
+version: 1
+default_level: T4          # lo no listado NO es T0
+
+levels:
+  T0:
+    confirm: none
+    elevated: false
+  T1:
+    confirm: none
+    elevated: true
+  T2:
+    confirm: simple
+    rollback: inverse_command
+  T3:
+    confirm: simple
+    restore_point: true
+    snapshot: true
+    rollback: snapshot_restore
+  T4:
+    confirm: keyword
+    restore_point: true
+    snapshot: true
+    rollback: snapshot_restore
+  T5:
+    confirm: double
+    restore_point: true
+    backup: verified
+    rollback: manual_plan
+
+rules:
+  - id: read-local-metrics
+    match:
+      source: [pdh, cim, smi]
+    level: T0
+
+  - id: read-elevated-telemetry
+    match:
+      source: [evtx_security, etw, smart_nvme]
+    level: T1
+
+  - id: service-restart-third-party
+    match:
+      tool_id: win.service.restart
+      signer_not_in: [microsoft]
+    level: T3
+
+  - id: reg-hkcu
+    match:
+      tool_id: [win.reg.set, win.reg.new]
+      hive: HKCU
+    level: T3
+
+  - id: reg-hklm-system
+    match:
+      tool_id: [win.reg.set, win.reg.new]
+      hive: "HKLM\\SYSTEM"
+    level: T4
+
+  - id: driver-ops
+    match:
+      tool_id: win.driver.pnputil
+    level: T4
+
+  - id: defender-exclusion
+    match:
+      tool_id: win.defender.set_preference
+      param: ExclusionPath
+    level: T4
+
+  - id: defender-realtime
+    match:
+      tool_id: win.defender.set_preference
+      param: DisableRealtimeMonitoring
+    level: T4
+
+escalators:                 # se evalúan siempre después de rules; solo suben nivel
+  - id: unsigned
+    when: signature != "Valid"
+    raise_to: T4
+  - id: signer-unknown
+    when: signer not in pinned_allowlist
+    raise_to: T4
+  - id: obfuscation
+    when: (len(payload) >= 40 and entropy > 5.0) or contains_encoded_command
+    raise_to: T4
+  - id: persistence
+    when: matches_persistence_pattern
+    raise_to: T4
+  - id: egress
+    when: domain not in egress_allowlist
+    raise_to: T4
+  - id: system32-drivers
+    when: target under "C:\\Windows\\System32\\drivers"
+    raise_to: T5
+
+deny_always:                # bloqueado en runtime; solo intervención manual
+  - tool_id: win.fs.remove_recursive
+    target_prefix: ["C:\\Windows", "C:\\Program Files", "C:\\Program Files (x86)"]
+  - tool_id: win.disk.format
+  - tool_id: win.disk.diskpart_clean
+  - tool_id: win.ps.set_execution_policy
+    scope: LocalMachine
+  - tool_id: win.boot.bcdedit_set
+    target: "{default}"

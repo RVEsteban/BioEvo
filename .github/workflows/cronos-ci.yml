@@ -1,0 +1,51 @@
+name: cronos-ci
+
+on:
+  pull_request:
+    paths:
+      - "Cronos/**"
+      - ".github/workflows/cronos-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cronos/**"
+      - ".github/workflows/cronos-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cronos-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Cronos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: Cronos/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: mypy src
+      - run: pytest -m "not integration and not risk" --cov=src/cronos --cov-fail-under=0
+      - run: pytest -m risk -q
+
+  schema-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Cronos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: python scripts/export_schemas.py --check
